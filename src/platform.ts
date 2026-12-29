@@ -12,7 +12,6 @@ import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
 import { BatteryAccessory } from './accessories/batteryAccessory.js';
 import { ContactAccessory } from './accessories/contactAccessory.js';
 import type { DeviceAccessory } from './accessories/deviceAccessory.js';
-import { PowerAccessory } from './accessories/powerAccessory.js';
 import { TemperatureAccessory } from './accessories/temperatureAccessory.js';
 import DeyeAPI from './deye/api.js';
 import { REGIONS, type Account } from './deye/cloud.js';
@@ -25,17 +24,10 @@ type AccessoryFactory = (...context: AccessoryContext) => DeviceAccessory;
 
 /** The names are a part of the UUIDs: HomeKit would take an accessory with another name for a new one. */
 const ACCESSORIES: Record<string, AccessoryFactory> = {
-  'Battery': (...context) => new BatteryAccessory(...context),
   'Grid': (...context) => new ContactAccessory(...context, ({ gridConnected }) => gridConnected),
   'Inverter Status': (...context) => new ContactAccessory(...context, ({ problems }) => problems && !problems.some(({ failure }) => failure)),
-  'Battery Temperature': (...context) => new TemperatureAccessory(...context, ({ battery }) => battery.temperature),
+  'Battery Temperature': (...context) => new BatteryAccessory(...context),
   'Inverter Temperature': (...context) => new TemperatureAccessory(...context, ({ temperature }) => temperature),
-  'Solar Power': (...context) => new PowerAccessory(...context, ({ solar }) => solar),
-  'House Power': (...context) => new PowerAccessory(...context, ({ house }) => house),
-  'Grid Import': (...context) => new PowerAccessory(...context, ({ grid }) => grid),
-  'Grid Export': (...context) => new PowerAccessory(...context, ({ grid }) => -grid),
-  'Battery Charge': (...context) => new PowerAccessory(...context, ({ battery }) => -battery),
-  'Battery Discharge': (...context) => new PowerAccessory(...context, ({ battery }) => battery),
 };
 
 /**

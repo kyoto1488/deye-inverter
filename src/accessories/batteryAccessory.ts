@@ -2,7 +2,7 @@ import type { PlatformAccessory } from 'homebridge';
 
 import type DeyeAPI from '../deye/api.js';
 import type { DeyeHybridPlatform } from '../platform.js';
-import { DeviceAccessory } from './deviceAccessory.js';
+import { TemperatureAccessory } from './temperatureAccessory.js';
 
 /** In watts. The inverter reports almost 70 even if the battery is full and gets nothing according to its own electronics. */
 const MIN_CHARGING_POWER = 100;
@@ -11,20 +11,17 @@ const MIN_CHARGING_POWER = 100;
 const LOW_LEVEL = 20;
 
 /**
- * HomeKit has no accessory for a battery, it only shows the battery of other accessories in their details. That is why
- * this one is a humidity sensor: nothing else has a tile with a percentage.
+ * The temperature of the battery. HomeKit has no accessory for the charge, it shows it in the details of this one.
  */
-export class BatteryAccessory extends DeviceAccessory {
+export class BatteryAccessory extends TemperatureAccessory {
   public constructor(platform: DeyeHybridPlatform, accessory: PlatformAccessory, device: DeyeAPI) {
-    const { Battery, HumiditySensor } = platform.Service;
-    const { BatteryLevel, ChargingState, CurrentRelativeHumidity, StatusLowBattery } = platform.Characteristic;
+    const { Battery } = platform.Service;
+    const { BatteryLevel, ChargingState, StatusLowBattery } = platform.Characteristic;
 
-    const sensor = accessory.getService(HumiditySensor) || accessory.addService(HumiditySensor);
+    super(platform, accessory, device, (state) => state.battery.temperature);
+
     const battery = accessory.getService(Battery) || accessory.addService(Battery);
 
-    super(platform, accessory, device, sensor);
-
-    this.show(CurrentRelativeHumidity, (state) => state.battery.level);
     this.show(BatteryLevel, (state) => state.battery.level, battery);
 
     this.show(ChargingState, ({ power }) => power.battery <= -MIN_CHARGING_POWER

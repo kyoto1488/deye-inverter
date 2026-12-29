@@ -56,21 +56,17 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
 
 | Accessory | What it shows |
 | --- | --- |
-| Battery | The charge as a humidity sensor, because Apple Home has no tile for batteries. HomeKit also learns whether the battery is charging, or low (less than 20 %). |
 | Grid | A contact sensor which is open during a power outage. |
 | Inverter Status | A contact sensor which is open while Deye Cloud lists a failure of the inverter. The log contains its name. |
-| Battery Temperature | A temperature sensor. |
+| Battery Temperature | A temperature sensor. Its details also contain the charge of the battery, whether it is charging, and whether it is low (less than 20 %). |
 | Inverter Temperature | A temperature sensor. |
-| Solar Power, House Power | Light sensors on which 1 lux means 1 watt, because HomeKit does not know watts. |
-| Grid Import, Grid Export | The same for what is bought and sold. |
-| Battery Charge, Battery Discharge | The same for the battery. |
 
 Apple Home summarizes the climate of all rooms. To keep the battery and the inverter out of it, open the settings of their
 sensors in Apple Home, tap *Status* and switch off *Include in Home Summaries*.
 
 ## Energy
 
-Kilowatt-hours are only possible with Matter. If you switch it on for the bridge of the plugin and pair it with Apple Home,
+HomeKit does not know watts and kilowatt-hours, but Matter does. If you switch it on for the bridge of the plugin and pair it with Apple Home,
 the energy section also shows the house, the grid, the solar panels and the battery. This needs iOS 27 and a home hub with
 the same version. Everything else works without it.
 

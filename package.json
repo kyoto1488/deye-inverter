@@ -2,7 +2,7 @@
   "name": "@kyoto1488/homebridge-deye-inverter",
   "displayName": "Deye Inverter",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shows a Deye hybrid inverter and its battery in Apple Home, read from Deye Cloud",
   "author": "kyoto1488",
   "license": "Apache-2.0",
