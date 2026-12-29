@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+load_env_file() {
+    local file="$1"
+
+    if [[ -f "$file" ]]; then
+        set -a
+        # shellcheck disable=SC1090
+        source "$file"
+        set +a
+    fi
+}
+
+load_env_file "$ROOT_DIR/.env"
+
+: "${MCP_CONTEXT7_API_KEY:?Set MCP_CONTEXT7_API_KEY in .env}"
+
+export CONTEXT7_API_KEY="$MCP_CONTEXT7_API_KEY"
+
+exec npx -y @upstash/context7-mcp

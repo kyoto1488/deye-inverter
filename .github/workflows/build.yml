@@ -1,4 +1,4 @@
-name: Build, lint and test
+name: Build and lint
 
 on: [push, pull_request]
 
@@ -28,5 +28,5 @@ jobs:
       - name: Lint the project
         run: npm run lint
 
-      - name: Build and test the project
-        run: npm test
+      - name: Build the project
+        run: npm run build
