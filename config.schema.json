@@ -1,0 +1,61 @@
+{
+  "pluginAlias": "DeyeHybrid",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "The plugin reads the inverter from Deye Cloud. Create a free application at [developer.deyecloud.com](https://developer.deyecloud.com/app) and copy its App ID and App Secret. Do not give it the permission *Commission Control*, the plugin only reads.",
+  "schema": {
+    "type": "object",
+    "required": [
+      "name",
+      "region",
+      "appId",
+      "appSecret",
+      "login",
+      "password"
+    ],
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Deye Inverter",
+        "description": "The name of the plugin in the log."
+      },
+      "region": {
+        "title": "Data center",
+        "type": "string",
+        "default": "eu",
+        "oneOf": [
+          { "title": "Europe, Africa, Asia-Pacific", "const": "eu" },
+          { "title": "America", "const": "us" },
+          { "title": "India", "const": "india" }
+        ],
+        "description": "The one which you have chosen for your Deye Cloud account."
+      },
+      "appId": {
+        "title": "App ID",
+        "type": "string"
+      },
+      "appSecret": {
+        "title": "App Secret",
+        "type": "string",
+        "x-schema-form": { "type": "password" }
+      },
+      "login": {
+        "title": "Email address or user name",
+        "type": "string",
+        "description": "What you use to sign in to the Deye Cloud app."
+      },
+      "password": {
+        "title": "Password",
+        "type": "string",
+        "x-schema-form": { "type": "password" },
+        "description": "The password of your Deye Cloud account."
+      },
+      "serialNumber": {
+        "title": "Serial number of the inverter",
+        "type": "string",
+        "description": "Only needed if there are several inverters in your account."
+      }
+    }
+  }
+}
