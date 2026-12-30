@@ -4,10 +4,12 @@ import type DeyeAPI from '../deye/api.js';
 import type { State } from '../deye/apiTypes.js';
 import { PLATFORM_NAME, PLUGIN_NAME } from '../settings.js';
 
+type Measurement = 'activePower' | 'voltage' | 'activeCurrent' | 'frequency';
+
 interface Meter {
   type: 'ElectricalMeter' | 'ElectricalSensor';
   /** Matter sees everything as a consumer, so a producer has a negative consumption. */
-  getPower: (power: State['power']) => number;
+  measurements: Partial<Record<Measurement, (state: State) => number>>;
   /** The total of what has been consumed. */
   imported?: keyof State['energy'];
   /** The total of what has been produced. */
@@ -21,33 +23,48 @@ interface Meter {
 const METERS: Record<string, Meter> = {
   'House Energy': {
     type: 'ElectricalMeter',
-    getPower: ({ house }) => house,
+    measurements: {
+      activePower: ({ power }) => power.house,
+      voltage: ({ voltage }) => voltage.house,
+    },
     imported: 'house',
   },
   'Grid Energy': {
     type: 'ElectricalSensor',
-    getPower: ({ grid }) => grid,
+    measurements: {
+      activePower: ({ power }) => power.grid,
+      voltage: ({ voltage }) => voltage.grid,
+      activeCurrent: ({ current }) => current.grid,
+      frequency: ({ frequency }) => frequency,
+    },
     imported: 'gridImport',
     exported: 'gridExport',
   },
   'Solar Energy': {
     type: 'ElectricalSensor',
-    getPower: ({ solar }) => 0 - solar,
+    measurements: {
+      activePower: ({ power }) => -power.solar,
+    },
     exported: 'solar',
   },
   'Battery Energy': {
     type: 'ElectricalSensor',
-    getPower: ({ battery }) => 0 - battery,
+    measurements: {
+      activePower: ({ power }) => -power.battery,
+      voltage: ({ voltage }) => voltage.battery,
+      activeCurrent: ({ current }) => -current.battery,
+    },
     imported: 'batteryCharge',
     exported: 'batteryDischarge',
   },
 };
 
 /**
- * Matter counts in milliwatts and milliwatt-hours, and does not know any fractions.
+ * Matter counts in thousandths of watts, watt-hours, volts, amperes and hertz, and does not know any fractions.
  */
 function toMatter(value: number): number | null {
-  return Number.isNaN(value) ? null : Math.round(value * 1000);
+  // JavaScript has a negative zero, Matter does not
+  return Number.isNaN(value) ? null : Math.round(value * 1000) || 0;
 }
 
 /**
@@ -80,7 +97,7 @@ export class EnergyMeters {
     await this.update();
   }
 
-  private createAccessory(name: string, { type, imported, exported }: Meter): MatterAccessory {
+  private createAccessory(name: string, { type, measurements, imported, exported }: Meter): MatterAccessory {
     return {
       UUID: this.getUuid(name),
       displayName: name,
@@ -91,7 +108,7 @@ export class EnergyMeters {
       context: {},
       // Matter has to know from the beginning what will be measured
       clusters: {
-        electricalPowerMeasurement: { activePower: null },
+        electricalPowerMeasurement: Object.fromEntries(Object.keys(measurements).map((measurement) => [measurement, null])),
         electricalEnergyMeasurement: {
           ...(imported && { cumulativeEnergyImported: null }),
           ...(exported && { cumulativeEnergyExported: null }),
@@ -107,10 +124,10 @@ export class EnergyMeters {
   private async update(): Promise<void> {
     const state = this.device.getState();
 
-    for (const [name, { getPower, imported, exported }] of Object.entries(METERS)) {
-      await this.show(name, 'electricalPowerMeasurement', {
-        activePower: state ? toMatter(getPower(state.power)) : null,
-      });
+    for (const [name, { measurements, imported, exported }] of Object.entries(METERS)) {
+      await this.show(name, 'electricalPowerMeasurement', Object.fromEntries(
+        Object.entries(measurements).map(([measurement, getValue]) => [measurement, state ? toMatter(getValue(state)) : null]),
+      ));
 
       // The totals stay valid when the inverter cannot be read
       if (state) {

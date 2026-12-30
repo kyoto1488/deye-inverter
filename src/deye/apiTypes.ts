@@ -40,6 +40,19 @@ export interface State {
     /** Positive if the battery is being discharged, negative if it is being charged. */
     battery: number;
   };
+  /** In volts. */
+  voltage: {
+    house: number;
+    grid: number;
+    battery: number;
+  };
+  /** In amperes, with the same signs as the power. */
+  current: {
+    grid: number;
+    battery: number;
+  };
+  /** The frequency of the grid, in hertz. */
+  frequency: number;
   /** Everything since the inverter has been installed, in watt-hours. */
   energy: {
     solar: number;

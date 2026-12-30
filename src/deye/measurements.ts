@@ -37,30 +37,48 @@ export class Measurements {
 /**
  * The relay is open during a power outage, and there is no frequency. Not every model reports both.
  */
-function isGridConnected(measurements: Measurements): boolean | undefined {
-  const relay = measurements.getText('GridRelayStatus');
-  const frequency = measurements.getNumber('GridFrequency');
-
+function isGridConnected(relay: string | undefined, frequency: number): boolean | undefined {
   return relay === undefined && Number.isNaN(frequency) ? undefined : relay !== 'Break' && frequency !== 0;
 }
 
+/**
+ * Not every current has a sign, but it always flows in the same direction as the power.
+ */
+function withDirection(current: number, power: number): number {
+  return Math.abs(current) * Math.sign(power);
+}
+
 export function decodeState(measurements: Measurements, { collectionTime }: DeviceData, problems?: Problem[]): State {
+  const frequency = measurements.getNumber('GridFrequency');
+  const power = {
+    // Single-phase inverters have a "TotalSolarPower" as well, but it is always zero
+    solar: measurements.getNumber('TotalDCInputPower', 'TotalSolarPower'),
+    house: measurements.getNumber('TotalConsumptionPower'),
+    grid: measurements.getNumber('TotalGridPower'),
+    battery: measurements.getNumber('BatteryPower'),
+  };
+
   return {
     measuredAt: collectionTime * 1000,
     problems,
-    gridConnected: isGridConnected(measurements),
+    gridConnected: isGridConnected(measurements.getText('GridRelayStatus'), frequency),
     battery: {
       level: measurements.getNumber('SOC', 'BMSSOC'),
       temperature: measurements.getNumber('Temperature- Battery', 'BMSTemperature'),
     },
     temperature: measurements.getNumber('AC Temperature'),
-    power: {
-      // Single-phase inverters have a "TotalSolarPower" as well, but it is always zero
-      solar: measurements.getNumber('TotalDCInputPower', 'TotalSolarPower'),
-      house: measurements.getNumber('TotalConsumptionPower'),
-      grid: measurements.getNumber('TotalGridPower'),
-      battery: measurements.getNumber('BatteryPower'),
+    power,
+    voltage: {
+      house: measurements.getNumber('LoadVoltageL1L2', 'LoadVoltageL1'),
+      grid: measurements.getNumber('GridVoltageL1L2', 'GridVoltageL1'),
+      battery: measurements.getNumber('BatteryVoltage'),
     },
+    current: {
+      // Three-phase inverters have three of them, which cannot be shown as one
+      grid: withDirection(measurements.getNumber('GridCurrentL1L2'), power.grid),
+      battery: withDirection(measurements.getNumber('BatteryCurrent', 'BatteryTotalCurrent'), power.battery),
+    },
+    frequency,
     energy: {
       solar: measurements.getNumber('PVCumulativePowerGenerationActive', 'TotalActiveProduction'),
       house: measurements.getNumber('CumulativeConsumption', 'TotalConsumption'),

@@ -66,9 +66,24 @@ sensors in Apple Home, tap *Status* and switch off *Include in Home Summaries*.
 
 ## Energy
 
-HomeKit does not know watts and kilowatt-hours, but Matter does. If you switch it on for the bridge of the plugin and pair it with Apple Home,
-the energy section also shows the house, the grid, the solar panels and the battery. This needs iOS 27 and a home hub with
-the same version. Everything else works without it.
+HomeKit does not know watts and kilowatt-hours, but Matter does. The energy section of Apple Home can show these meters:
+
+| Meter | Power | Energy | Also |
+| --- | --- | --- | --- |
+| House Energy, which is the consumption of the whole home | yes | consumed | voltage |
+| Grid Energy | bought (+) or sold (−) | bought and sold | voltage, current, frequency |
+| Solar Energy | produced (−) | produced | |
+| Battery Energy | charged (+) or discharged (−) | charged and discharged | voltage, current |
+
+They need iOS 27 on the iPhone and on the home hub. Everything else works without them. To add them:
+
+1. Open the *Child Bridge Config* of the plugin in the Homebridge UI, switch on the child bridge and Matter, and restart
+   Homebridge.
+2. Add an accessory in Apple Home and scan the Matter QR code from the same page. It is not the one for HomeKit. Apple Home
+   warns that the accessory is not certified, which is normal for Homebridge.
+
+Did you add the meters with version 0.2.0 or older, and the new values do not appear? Then remove the Matter bridge from
+Apple Home and add it again.
 
 ## How current the values are
 
