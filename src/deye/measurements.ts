@@ -53,7 +53,6 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
     house: measurements.getNumber('TotalConsumptionPower'),
     grid: measurements.getNumber('TotalGridPower'),
     battery: measurements.getNumber('BatteryPower'),
-    output: measurements.getNumber('InverterOutputPowerL1L2'),
   };
 
   const gridFrequency = measurements.getNumber('GridFrequency');
@@ -72,17 +71,15 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
       house: measurements.getNumber('LoadVoltageL1L2', 'LoadVoltageL1'),
       grid: measurements.getNumber('GridVoltageL1L2', 'GridVoltageL1'),
       battery: measurements.getNumber('BatteryVoltage'),
-      output: measurements.getNumber('ACVoltageRUA'),
     },
     current: {
       // Three-phase inverters have three of them, which cannot be shown as one
       grid: withDirection(measurements.getNumber('GridCurrentL1L2'), power.grid),
       battery: withDirection(measurements.getNumber('BatteryCurrent', 'BatteryTotalCurrent'), power.battery),
-      output: withDirection(measurements.getNumber('ACCurrentRUA'), power.output),
     },
     frequency: {
+      house: measurements.getNumber('ACOutputFrequencyR'),
       grid: gridFrequency,
-      output: measurements.getNumber('ACOutputFrequencyR'),
     },
     energy: {
       house: measurements.getNumber('CumulativeConsumption', 'TotalConsumption'),

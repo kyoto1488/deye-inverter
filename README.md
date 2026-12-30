@@ -77,7 +77,6 @@ HomeKit does not know watts and kilowatt-hours, but Matter does. The energy sect
 | House Energy, which is the consumption of the whole home | yes | consumed | voltage, frequency |
 | Grid Energy | bought (+) or sold (−) | bought and sold | voltage, current, frequency |
 | Battery Energy | charged (+) or discharged (−) | charged and discharged | voltage, current |
-| Inverter Output | supplied (−) or taken, for example to charge the battery (+) | | voltage, current, frequency |
 
 They need iOS 27 on the iPhone and on the home hub. Everything else works without them. To add them:
 

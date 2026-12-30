@@ -11,7 +11,7 @@ interface Meter {
   /** Matter sees everything as a consumer, so a producer has a negative consumption. */
   measurements: Partial<Record<Measurement, (state: State) => number>>;
   /** The total of what has been consumed. */
-  imported?: keyof State['energy'];
+  imported: keyof State['energy'];
   /** The total of what has been produced. */
   exported?: keyof State['energy'];
 }
@@ -26,7 +26,7 @@ const METERS: Record<string, Meter> = {
     measurements: {
       activePower: ({ power }) => power.house,
       voltage: ({ voltage }) => voltage.house,
-      frequency: ({ frequency }) => frequency.output,
+      frequency: ({ frequency }) => frequency.house,
     },
     imported: 'house',
   },
@@ -51,15 +51,6 @@ const METERS: Record<string, Meter> = {
     imported: 'batteryCharge',
     exported: 'batteryDischarge',
   },
-  'Inverter Output': {
-    type: 'ElectricalSensor',
-    measurements: {
-      activePower: ({ power }) => -power.output,
-      voltage: ({ voltage }) => voltage.output,
-      activeCurrent: ({ current }) => -current.output,
-      frequency: ({ frequency }) => frequency.output,
-    },
-  },
 };
 
 /**
@@ -81,6 +72,7 @@ export class EnergyMeters {
     private readonly matter: MatterAPI,
     private readonly logger: Logging,
     private readonly device: DeyeAPI,
+    private readonly cachedAccessories: MatterAccessory[],
   ) {}
 
   /**
@@ -90,6 +82,14 @@ export class EnergyMeters {
     try {
       const accessories = Object.entries(METERS).map(([name, meter]) => this.createAccessory(name, meter));
       await this.matter.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, accessories);
+
+      const uuids = new Set(accessories.map(({ UUID }) => UUID));
+      const unusedAccessories = this.cachedAccessories.filter(({ UUID }) => !uuids.has(UUID));
+
+      if (unusedAccessories.length > 0) {
+        this.logger.info('Removing Matter accessories from cache:', unusedAccessories.map(({ displayName }) => displayName).join(', '));
+        await this.matter.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, unusedAccessories);
+      }
     } catch (error) {
       this.logger.error('The energy cannot be shown:', (error as Error).message);
 
@@ -100,7 +100,7 @@ export class EnergyMeters {
     await this.update();
   }
 
-  private createAccessory(name: string, { type, measurements, imported, exported }: Meter): MatterAccessory {
+  private createAccessory(name: string, { type, measurements, exported }: Meter): MatterAccessory {
     return {
       UUID: this.getUuid(name),
       displayName: name,
@@ -112,12 +112,10 @@ export class EnergyMeters {
       // Matter has to know from the beginning what will be measured
       clusters: {
         electricalPowerMeasurement: Object.fromEntries(Object.keys(measurements).map((measurement) => [measurement, null])),
-        ...((imported || exported) && {
-          electricalEnergyMeasurement: {
-            ...(imported && { cumulativeEnergyImported: null }),
-            ...(exported && { cumulativeEnergyExported: null }),
-          },
-        }),
+        electricalEnergyMeasurement: {
+          cumulativeEnergyImported: null,
+          ...(exported && { cumulativeEnergyExported: null }),
+        },
       },
     };
   }
@@ -135,7 +133,7 @@ export class EnergyMeters {
       ));
 
       // The totals stay valid when the inverter cannot be read
-      if (state && (imported || exported)) {
+      if (state) {
         const createTotal = (key: keyof State['energy']) => {
           const energy = toMatter(state.energy[key]);
 
@@ -143,7 +141,7 @@ export class EnergyMeters {
         };
 
         await this.show(name, 'electricalEnergyMeasurement', {
-          ...(imported && { cumulativeEnergyImported: createTotal(imported) }),
+          cumulativeEnergyImported: createTotal(imported),
           ...(exported && { cumulativeEnergyExported: createTotal(exported) }),
         });
       }

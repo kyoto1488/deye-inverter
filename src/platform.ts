@@ -3,6 +3,7 @@ import type {
   Characteristic,
   DynamicPlatformPlugin,
   Logging,
+  MatterAccessory,
   PlatformAccessory,
   PlatformConfig,
   Service,
@@ -40,6 +41,7 @@ export class DeyeHybridPlatform implements DynamicPlatformPlugin {
 
   // this is used to track restored cached accessories
   private readonly cachedAccessories: PlatformAccessory[] = [];
+  private readonly cachedMatterAccessories: MatterAccessory[] = [];
 
   constructor(
     public readonly logger: Logging,
@@ -77,6 +79,14 @@ export class DeyeHybridPlatform implements DynamicPlatformPlugin {
     this.cachedAccessories.push(accessory);
   }
 
+  /**
+   * The same for the accessories of Matter. They are only needed to remove those which do not exist anymore.
+   */
+  configureMatterAccessory(accessory: MatterAccessory) {
+    this.logger.info('Loading Matter accessory from cache:', accessory.displayName);
+    this.cachedMatterAccessories.push(accessory);
+  }
+
   private connectDevice(): void {
     const { matter } = this.api;
     const { region, serialNumber } = this.config;
@@ -87,7 +97,7 @@ export class DeyeHybridPlatform implements DynamicPlatformPlugin {
     this.showAccessories(device);
 
     if (matter) {
-      void new EnergyMeters(matter, this.logger, device).start();
+      void new EnergyMeters(matter, this.logger, device, this.cachedMatterAccessories).start();
     }
 
     this.api.on('shutdown', () => device.stop());

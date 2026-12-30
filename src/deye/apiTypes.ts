@@ -32,27 +32,23 @@ export interface State {
     grid: number;
     /** Positive if the battery is being discharged, negative if it is being charged. */
     battery: number;
-    /** Positive if the inverter supplies electricity, negative if it takes some, for example to charge the battery. */
-    output: number;
   };
   /** In volts. */
   voltage: {
     house: number;
     grid: number;
     battery: number;
-    output: number;
   };
   /** In amperes, with the same signs as the power. */
   current: {
     grid: number;
     battery: number;
-    output: number;
   };
   /** In hertz. */
   frequency: {
+    /** What the inverter supplies, even during a power outage. */
+    house: number;
     grid: number;
-    /** The house gets the same, even during a power outage. */
-    output: number;
   };
   /** Everything since the inverter has been installed, in watt-hours. */
   energy: {
