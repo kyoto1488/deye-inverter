@@ -11,7 +11,7 @@ const MIN_CHARGING_POWER = 100;
 const LOW_LEVEL = 20;
 
 /**
- * The temperature of the battery. HomeKit has no accessory for the charge, it shows it in the details of this one.
+ * The temperature of the battery. Its details also tell the charge, and whether the battery is charging or low.
  */
 export class BatteryAccessory extends TemperatureAccessory {
   public constructor(platform: DeyeHybridPlatform, accessory: PlatformAccessory, device: DeyeAPI) {

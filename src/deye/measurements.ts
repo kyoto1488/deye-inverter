@@ -1,8 +1,11 @@
-import type { Problem, State } from './apiTypes.js';
+import type { Problem, SolarInput, State } from './apiTypes.js';
 import type { DeviceData, Measurement } from './cloud.js';
 
 /** Watts, watt-hours, degrees and percents stay as they are. */
 const FACTORS: Record<string, number> = { kW: 1_000, kWh: 1_000, MWh: 1_000_000 };
+
+/** In watts. As long as there is a grid, a smaller discharge does not mean that the house is running on the battery. */
+const MIN_DISCHARGING_POWER = 100;
 
 /**
  * What the cloud has got from the inverter. The names depend on the model, that is why there are several for one value:
@@ -41,6 +44,22 @@ function isGridConnected(relay: string | undefined, frequency: number): boolean 
   return relay === undefined && Number.isNaN(frequency) ? undefined : relay !== 'Break' && frequency !== 0;
 }
 
+function isOnBattery({ battery, house }: State['power'], gridConnected: boolean | undefined): boolean | undefined {
+  if (Number.isNaN(battery) || Number.isNaN(house)) {
+    return undefined;
+  }
+
+  return battery >= (gridConnected === false ? 1 : MIN_DISCHARGING_POWER) && battery >= house / 2;
+}
+
+function getSolarInput(measurements: Measurements, number: number): SolarInput {
+  return {
+    power: measurements.getNumber(`DCPowerPV${number}`),
+    voltage: measurements.getNumber(`DCVoltagePV${number}`),
+    current: measurements.getNumber(`DCCurrentPV${number}`),
+  };
+}
+
 /**
  * Not every current has a sign, but it always flows in the same direction as the power.
  */
@@ -57,17 +76,20 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
     grid: measurements.getNumber('TotalGridPower'),
     battery: measurements.getNumber('BatteryPower'),
   };
+  const gridConnected = isGridConnected(measurements.getText('GridRelayStatus'), frequency);
 
   return {
     measuredAt: collectionTime * 1000,
     problems,
-    gridConnected: isGridConnected(measurements.getText('GridRelayStatus'), frequency),
+    gridConnected,
+    onBattery: isOnBattery(power, gridConnected),
     battery: {
       level: measurements.getNumber('SOC', 'BMSSOC'),
       temperature: measurements.getNumber('Temperature- Battery', 'BMSTemperature'),
     },
     temperature: measurements.getNumber('AC Temperature'),
     power,
+    solarInputs: [getSolarInput(measurements, 1), getSolarInput(measurements, 2)],
     voltage: {
       house: measurements.getNumber('LoadVoltageL1L2', 'LoadVoltageL1'),
       grid: measurements.getNumber('GridVoltageL1L2', 'GridVoltageL1'),

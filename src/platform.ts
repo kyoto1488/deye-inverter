@@ -10,6 +10,7 @@ import type {
 
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
 import { BatteryAccessory } from './accessories/batteryAccessory.js';
+import { ChargeAccessory } from './accessories/chargeAccessory.js';
 import { ContactAccessory } from './accessories/contactAccessory.js';
 import type { DeviceAccessory } from './accessories/deviceAccessory.js';
 import { TemperatureAccessory } from './accessories/temperatureAccessory.js';
@@ -25,7 +26,9 @@ type AccessoryFactory = (...context: AccessoryContext) => DeviceAccessory;
 /** The names are a part of the UUIDs: HomeKit would take an accessory with another name for a new one. */
 const ACCESSORIES: Record<string, AccessoryFactory> = {
   'Grid': (...context) => new ContactAccessory(...context, ({ gridConnected }) => gridConnected),
+  'On Battery': (...context) => new ContactAccessory(...context, ({ onBattery }) => onBattery === undefined ? undefined : !onBattery),
   'Inverter Status': (...context) => new ContactAccessory(...context, ({ problems }) => problems && !problems.some(({ failure }) => failure)),
+  'Battery Charge': (...context) => new ChargeAccessory(...context),
   'Battery Temperature': (...context) => new BatteryAccessory(...context),
   'Inverter Temperature': (...context) => new TemperatureAccessory(...context, ({ temperature }) => temperature),
 };
@@ -88,7 +91,7 @@ export class DeyeHybridPlatform implements DynamicPlatformPlugin {
     this.showAccessories(device);
 
     if (matter) {
-      void new EnergyMeters(matter, this.logger, device).start();
+      void new EnergyMeters(matter, this.logger, device, this.config.powerTiles !== false).start();
     }
 
     this.api.on('shutdown', () => device.stop());

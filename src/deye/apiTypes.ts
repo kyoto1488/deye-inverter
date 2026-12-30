@@ -13,6 +13,16 @@ export interface Problem {
   failure: boolean;
 }
 
+/** One of the inputs for solar panels. */
+export interface SolarInput {
+  /** In watts. */
+  power: number;
+  /** In volts. */
+  voltage: number;
+  /** In amperes. */
+  current: number;
+}
+
 /**
  * What the cloud knows about the inverter. A number is NaN if the cloud does not deliver it, because that depends on the
  * model.
@@ -23,6 +33,8 @@ export interface State {
   /** Undefined if they could not be read. */
   problems: Problem[] | undefined;
   gridConnected: boolean | undefined;
+  /** The battery supplies at least half of what the house needs. */
+  onBattery: boolean | undefined;
   battery: {
     /** In percent. */
     level: number;
@@ -40,6 +52,7 @@ export interface State {
     /** Positive if the battery is being discharged, negative if it is being charged. */
     battery: number;
   };
+  solarInputs: [SolarInput, SolarInput];
   /** In volts. */
   voltage: {
     house: number;

@@ -55,6 +55,12 @@
         "title": "Serial number of the inverter",
         "type": "string",
         "description": "Only needed if there are several inverters in your account."
+      },
+      "powerTiles": {
+        "title": "Show watts on tiles",
+        "type": "boolean",
+        "default": true,
+        "description": "Only with Matter. The tiles are outlets, because Apple Home does not show watts on any other tile. Their switch does nothing."
       }
     }
   }
