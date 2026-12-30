@@ -6,14 +6,14 @@ import type { DeyeHybridPlatform } from '../platform.js';
 import { DeviceAccessory } from './deviceAccessory.js';
 
 /**
- * A contact which is closed as long as everything is fine. HomeKit can send a notification when it opens.
+ * A contact. HomeKit can send a notification when it opens or closes.
  */
 export class ContactAccessory extends DeviceAccessory {
   public constructor(
     platform: DeyeHybridPlatform,
     accessory: PlatformAccessory,
     device: DeyeAPI,
-    isFine: (state: State) => boolean | undefined,
+    isOpen: (state: State) => boolean | undefined,
   ) {
     const { ContactSensor } = platform.Service;
     const { ContactSensorState } = platform.Characteristic;
@@ -21,11 +21,11 @@ export class ContactAccessory extends DeviceAccessory {
     super(platform, accessory, device, accessory.getService(ContactSensor) || accessory.addService(ContactSensor));
 
     this.show(ContactSensorState, (state) => {
-      const fine = isFine(state);
+      const open = isOpen(state);
 
-      return fine === undefined
+      return open === undefined
         ? undefined
-        : fine ? ContactSensorState.CONTACT_DETECTED : ContactSensorState.CONTACT_NOT_DETECTED;
+        : open ? ContactSensorState.CONTACT_NOT_DETECTED : ContactSensorState.CONTACT_DETECTED;
     });
   }
 }

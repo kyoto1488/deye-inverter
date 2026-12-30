@@ -51,27 +51,19 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
 | `login` | The email address or the user name of your Deye Cloud account. |
 | `password` | The password of your Deye Cloud account. Only its SHA-256 hash is sent, as the API requires it. |
 | `serialNumber` | Only needed if there are several inverters in your account. |
-| `powerTiles` | Whether Matter also shows [watts on tiles](#watts-on-tiles). It does unless this is `false`. |
 
 ## Accessories
 
 | Accessory | What it shows |
 | --- | --- |
-| Grid | A contact sensor which is open during a power outage. |
-| On Battery | A contact sensor which is open while the battery supplies at least half of what the house needs. |
-| Inverter Status | A contact sensor which is open while Deye Cloud lists a failure of the inverter. The log contains its name. |
-| Battery Charge | The charge of the battery in percent. It is a humidity sensor, because HomeKit has no other tile with a percentage. |
+| Grid | A contact sensor which is open as long as there is electricity in the grid, and closed during a power outage. |
 | Battery Temperature | A temperature sensor. Its details also contain the charge of the battery, whether it is charging, and whether it is low (less than 20 %). |
 | Inverter Temperature | A temperature sensor. |
 
-Grid and On Battery together tell where the electricity comes from:
+Apple Home can send a notification about a power outage: open the settings of the Grid sensor in Apple Home, tap *Status and
+Notifications* and switch on *Activity Notifications*.
 
-| Grid | On Battery | The house is supplied by |
-| --- | --- | --- |
-| closed | closed | the grid or the sun |
-| closed | open | the battery, although there is a grid |
-| open | open | the battery during a power outage |
-| open | closed | the sun during a power outage |
+The log tells which failures and warnings Deye Cloud lists for the inverter.
 
 Apple Home summarizes the climate of all rooms. To keep the battery and the inverter out of it, open the settings of their
 sensors in Apple Home, tap *Status* and switch off *Include in Home Summaries*.
@@ -82,11 +74,10 @@ HomeKit does not know watts and kilowatt-hours, but Matter does. The energy sect
 
 | Meter | Power | Energy | Also |
 | --- | --- | --- | --- |
-| House Energy, which is the consumption of the whole home | yes | consumed | voltage |
+| House Energy, which is the consumption of the whole home | yes | consumed | voltage, frequency |
 | Grid Energy | bought (+) or sold (−) | bought and sold | voltage, current, frequency |
-| Solar Energy | produced (−) | produced | |
 | Battery Energy | charged (+) or discharged (−) | charged and discharged | voltage, current |
-| Solar Input 1, Solar Input 2 | produced (−), already included in Solar Energy | | voltage, current |
+| Inverter Output | supplied (−) or taken, for example to charge the battery (+) | | voltage, current, frequency |
 
 They need iOS 27 on the iPhone and on the home hub. Everything else works without them. To add them:
 
@@ -94,18 +85,6 @@ They need iOS 27 on the iPhone and on the home hub. Everything else works withou
    Homebridge.
 2. Add an accessory in Apple Home and scan the Matter QR code from the same page. It is not the one for HomeKit. Apple Home
    warns that the accessory is not certified, which is normal for Homebridge.
-
-Did you add the meters with an older version, and something new does not appear? Then remove the Matter bridge from Apple
-Home and add it again.
-
-### Watts on tiles
-
-The meters have no tile in the rooms of Apple Home, only outlets show their watts there. That is why there are also the
-outlets House Power, Grid Power, Solar Power and Battery Power. Grid Power is negative while electricity is being sold, and
-Battery Power while the battery is being discharged.
-
-Their switch does nothing: if you switch an outlet off, it is on again after a moment. To remove the outlets, switch off
-*Show watts on tiles* in the settings of the plugin.
 
 ## How current the values are
 

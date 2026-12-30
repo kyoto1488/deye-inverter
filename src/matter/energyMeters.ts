@@ -7,7 +7,7 @@ import { PLATFORM_NAME, PLUGIN_NAME } from '../settings.js';
 type Measurement = 'activePower' | 'voltage' | 'activeCurrent' | 'frequency';
 
 interface Meter {
-  type: 'ElectricalMeter' | 'ElectricalSensor' | 'OnOffOutlet';
+  type: 'ElectricalMeter' | 'ElectricalSensor';
   /** Matter sees everything as a consumer, so a producer has a negative consumption. */
   measurements: Partial<Record<Measurement, (state: State) => number>>;
   /** The total of what has been consumed. */
@@ -17,29 +17,8 @@ interface Meter {
 }
 
 /**
- * They have no totals, because the energy of both inputs is already in the one of the solar panels.
- */
-function createSolarInput(index: 0 | 1): Meter {
-  return {
-    type: 'ElectricalSensor',
-    measurements: {
-      activePower: ({ solarInputs }) => -solarInputs[index].power,
-      voltage: ({ solarInputs }) => solarInputs[index].voltage,
-      activeCurrent: ({ solarInputs }) => -solarInputs[index].current,
-    },
-  };
-}
-
-/**
- * Apple Home only shows watts on a tile if they belong to an outlet. It has no totals, the meters already have them.
- */
-function createTile(activePower: (state: State) => number): Meter {
-  return { type: 'OnOffOutlet', measurements: { activePower } };
-}
-
-/**
  * Apple Home takes the consumption of the whole home from the meter, so there must be only one. It does not support the
- * types which Matter has for solar panels and batteries, that is why they are sensors.
+ * type which Matter has for batteries, that is why the battery is a sensor.
  */
 const METERS: Record<string, Meter> = {
   'House Energy': {
@@ -47,6 +26,7 @@ const METERS: Record<string, Meter> = {
     measurements: {
       activePower: ({ power }) => power.house,
       voltage: ({ voltage }) => voltage.house,
+      frequency: ({ frequency }) => frequency.output,
     },
     imported: 'house',
   },
@@ -56,17 +36,10 @@ const METERS: Record<string, Meter> = {
       activePower: ({ power }) => power.grid,
       voltage: ({ voltage }) => voltage.grid,
       activeCurrent: ({ current }) => current.grid,
-      frequency: ({ frequency }) => frequency,
+      frequency: ({ frequency }) => frequency.grid,
     },
     imported: 'gridImport',
     exported: 'gridExport',
-  },
-  'Solar Energy': {
-    type: 'ElectricalSensor',
-    measurements: {
-      activePower: ({ power }) => -power.solar,
-    },
-    exported: 'solar',
   },
   'Battery Energy': {
     type: 'ElectricalSensor',
@@ -78,20 +51,16 @@ const METERS: Record<string, Meter> = {
     imported: 'batteryCharge',
     exported: 'batteryDischarge',
   },
-  'Solar Input 1': createSolarInput(0),
-  'Solar Input 2': createSolarInput(1),
+  'Inverter Output': {
+    type: 'ElectricalSensor',
+    measurements: {
+      activePower: ({ power }) => -power.output,
+      voltage: ({ voltage }) => voltage.output,
+      activeCurrent: ({ current }) => -current.output,
+      frequency: ({ frequency }) => frequency.output,
+    },
+  },
 };
-
-const TILES: Record<string, Meter> = {
-  'House Power': createTile(({ power }) => power.house),
-  'Grid Power': createTile(({ power }) => power.grid),
-  // Nobody expects a minus on the tile of the solar panels
-  'Solar Power': createTile(({ power }) => power.solar),
-  'Battery Power': createTile(({ power }) => -power.battery),
-};
-
-/** Apple Home has to see that an outlet is off before it can see that it is on again. */
-const SWITCH_ON_DELAY = 500;
 
 /**
  * Matter counts in thousandths of watts, watt-hours, volts, amperes and hertz, and does not know any fractions.
@@ -107,27 +76,20 @@ function toMatter(value: number): number | null {
  */
 export class EnergyMeters {
   private readonly shown = new Map<string, string>();
-  private readonly meters: [name: string, meter: Meter][];
 
   public constructor(
     private readonly matter: MatterAPI,
     private readonly logger: Logging,
     private readonly device: DeyeAPI,
-    private readonly withTiles: boolean,
-  ) {
-    this.meters = Object.entries(withTiles ? { ...METERS, ...TILES } : METERS);
-  }
+  ) {}
 
   /**
    * Never rejects, because Homebridge stops when nobody handles an error.
    */
   public async start(): Promise<void> {
     try {
-      await this.matter.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, this.createAccessories(this.meters));
-
-      if (!this.withTiles) {
-        await this.matter.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, this.createAccessories(Object.entries(TILES)));
-      }
+      const accessories = Object.entries(METERS).map(([name, meter]) => this.createAccessory(name, meter));
+      await this.matter.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, accessories);
     } catch (error) {
       this.logger.error('The energy cannot be shown:', (error as Error).message);
 
@@ -138,14 +100,7 @@ export class EnergyMeters {
     await this.update();
   }
 
-  private createAccessories(meters: [name: string, meter: Meter][]): MatterAccessory[] {
-    return meters.map(([name, meter]) => this.createAccessory(name, meter));
-  }
-
   private createAccessory(name: string, { type, measurements, imported, exported }: Meter): MatterAccessory {
-    const isOutlet = type === 'OnOffOutlet';
-    const switchOn = () => void setTimeout(() => void this.switchOn(name), SWITCH_ON_DELAY);
-
     return {
       UUID: this.getUuid(name),
       displayName: name,
@@ -156,7 +111,6 @@ export class EnergyMeters {
       context: {},
       // Matter has to know from the beginning what will be measured
       clusters: {
-        ...(isOutlet && { onOff: { onOff: true } }),
         electricalPowerMeasurement: Object.fromEntries(Object.keys(measurements).map((measurement) => [measurement, null])),
         ...((imported || exported) && {
           electricalEnergyMeasurement: {
@@ -165,14 +119,7 @@ export class EnergyMeters {
           },
         }),
       },
-      // Nothing is sent to the inverter, the outlet only becomes what it was before
-      ...(isOutlet && { handlers: { onOff: { off: switchOn, toggle: switchOn } } }),
     };
-  }
-
-  private async switchOn(name: string): Promise<void> {
-    this.shown.delete(`${name}:onOff`);
-    await this.show(name, 'onOff', { onOff: true });
   }
 
   private getUuid(name: string): string {
@@ -182,11 +129,7 @@ export class EnergyMeters {
   private async update(): Promise<void> {
     const state = this.device.getState();
 
-    for (const [name, { type, measurements, imported, exported }] of this.meters) {
-      if (type === 'OnOffOutlet') {
-        await this.show(name, 'onOff', { onOff: true });
-      }
-
+    for (const [name, { measurements, imported, exported }] of Object.entries(METERS)) {
       await this.show(name, 'electricalPowerMeasurement', Object.fromEntries(
         Object.entries(measurements).map(([measurement, getValue]) => [measurement, state ? toMatter(getValue(state)) : null]),
       ));

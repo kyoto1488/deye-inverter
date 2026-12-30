@@ -52,16 +52,9 @@ export interface DeviceData {
   dataList: Measurement[];
 }
 
-export enum AlertLevel {
-  NOTICE,
-  WARNING,
-  FAILURE,
-}
-
 export interface Alert {
   deviceSn: string;
   alertName: string;
-  level: AlertLevel;
   /** 1 as long as the alert is open. */
   status: number;
 }
