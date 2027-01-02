@@ -1,10 +1,14 @@
 # Homebridge Deye Inverter
 
-Shows a Deye hybrid inverter and its battery in Apple Home. The plugin reads them from Deye Cloud with the official API, so
-it works with every logger which sends its data there. It cannot change a setting, because it only uses methods for reading.
+Shows a Deye hybrid inverter and its battery in Apple Home. There are two ways to read them:
+
+- from Deye Cloud with the official API, which works with every logger that sends its data there
+- over Bluetooth LE directly from the logger, which needs no internet and is much more current
+
+The plugin cannot change a setting, because it only uses methods for reading.
 
 It is made for the SUN-6K-SG06LP1-EU-BM2 with the battery SE-F5 Pro-C. Other single-phase and three-phase hybrid inverters
-should work as well. The log tells if the cloud does not deliver some of the values.
+should work with the cloud as well. The log tells if the cloud does not deliver some of the values.
 
 ## Requirements
 
@@ -14,6 +18,8 @@ should work as well. The log tells if the cloud does not deliver some of the val
   1. Sign in at [developer.deyecloud.com](https://developer.deyecloud.com/app) with your Deye Cloud account.
   2. Create an application. It only needs the permissions for monitoring stations and devices, but not *Commission Control*.
   3. Copy its App ID and App Secret.
+
+[Bluetooth](#bluetooth) has some more requirements.
 
 ## Installation
 
@@ -37,7 +43,12 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
       "appId": "202400000000000",
       "appSecret": "0123456789abcdef",
       "login": "someone@example.com",
-      "password": "your password"
+      "password": "your password",
+      "bluetooth": {
+        "enabled": true,
+        "mac": "a1:b2:c3:04:e5:f6",
+        "interval": 30
+      }
     }
   ]
 }
@@ -51,6 +62,42 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
 | `login` | The email address or the user name of your Deye Cloud account. |
 | `password` | The password of your Deye Cloud account. Only its SHA-256 hash is sent, as the API requires it. |
 | `serialNumber` | Only needed if there are several inverters in your account. |
+| `bluetooth.enabled` | Whether the inverter is read over Bluetooth. Deye Cloud is then only used when that does not work. |
+| `bluetooth.mac` | The MAC address of the logger, with or without colons. |
+| `bluetooth.interval` | How often the inverter is read over Bluetooth, in seconds. The default is 30, and 5 is the minimum. |
+
+## Bluetooth
+
+This is what you need:
+
+- a single-phase hybrid inverter with a logger whose Bluetooth name begins with `AP_`, like the one which is built into the
+  SUN-6K-SG06LP1-EU-BM2
+- Homebridge on Linux, and a Bluetooth adapter within reach of the inverter
+- BlueZ, the Bluetooth service of Linux. Ubuntu Server does not contain it:
+
+  ```shell
+  sudo apt install bluez
+  ```
+
+The command `bluetoothctl show` should tell `Powered: yes`, otherwise `bluetoothctl power on` switches the adapter on. Homebridge
+needs no additional rights, and nobody has to pair with the logger. The Deye app shows the MAC address in the details of the
+logger as *Module MAC Address*. This command finds it as well:
+
+```shell
+bluetoothctl --timeout 15 scan le | grep AP_
+```
+
+The plugin connects to the logger for every reading and disconnects afterwards, which takes 5 to 10 seconds altogether. The next
+reading never begins before the last one has ended, even if the interval is shorter. If the logger does not answer, the plugin
+gives up after 15 seconds at the latest and tries it once more. If that does not work either, the log contains an error and the
+plugin reads Deye Cloud every 2 minutes, until Bluetooth works again.
+
+The logger only accepts one connection at a time, and it does not send anything to Deye Cloud as long as somebody is connected.
+An interval of 30 seconds should leave enough time for that. If it is much shorter, the data in the cloud and in the Deye app
+may become outdated.
+
+The plugin only sends the command `AT+INVDATA` with the Modbus function 3, which reads registers. It does not contain any code
+for writing them.
 
 ## Accessories
 
@@ -62,7 +109,8 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
 Apple Home can send a notification about a power outage: open the settings of the Grid sensor in Apple Home, tap *Status and
 Notifications* and switch on *Activity Notifications*.
 
-The log tells which failures and warnings Deye Cloud lists for the inverter.
+The log tells which failures and warnings the inverter has. Over Bluetooth these are only codes like `F35`, and the manual of the
+inverter explains them.
 
 ## The camera
 
@@ -76,13 +124,13 @@ HomeKit has nothing for electricity, so the plugin draws a picture and shows it 
 Everything moves as soon as you open the camera. Among the other accessories, Apple Home shows a still picture and asks for a
 new one about every 10 seconds. The texts are Russian.
 
-The beginning of a power outage comes from the alert of Deye Cloud, so it is missing if there is no alert. It is shown in the
-time zone of the computer on which Homebridge runs.
+The beginning of a power outage comes from the alert of Deye Cloud. If there is none, it is the moment when the plugin has
+noticed the outage. It is shown in the time zone of the computer on which Homebridge runs.
 
 The remaining time is an estimate: the ampere-hours which are missing or left, divided by the average current of the last ten
 minutes. So it is right as long as the consumption stays the same, and the last percents of a charge can take longer. Empty
-means the charge at which the inverter switches off, which is one of its settings. The plugin reads it from the cloud. If that
-is not possible, the log tells it and the plugin assumes 10 %.
+means the charge at which the inverter switches off, which is one of its settings. The plugin reads it as well. If the cloud does
+not deliver it, the log tells that and the plugin assumes 10 %.
 
 The video needs FFmpeg, which is installed together with the plugin. But npm 12 and later skip that unless you allow it: add
 `"allowScripts": { "ffmpeg-for-homebridge": true }` to the `package.json` in the storage folder of Homebridge, which also
@@ -108,8 +156,10 @@ They need iOS 27 on the iPhone and on the home hub. Everything else works withou
 
 ## How current the values are
 
-Loggers send their data every 1 to 5 minutes, and the plugin asks the cloud every 2 minutes. These are about 22000 of the
-100000 requests which are free every month, and twice as many while there is an alert.
+Over Bluetooth, the values are hardly older than the interval, which is 30 seconds by default.
 
-If the internet, the cloud or the logger fails, the accessories keep their last values for 20 minutes. After that, they do
-not respond anymore, and the log tells why. So do not rely on the plugin when a power outage also stops your router.
+Loggers send their data to Deye Cloud every 1 to 5 minutes, and the plugin asks the cloud every 2 minutes. These are about 22000
+of the 100000 requests which are free every month, and twice as many while there is an alert.
+
+If the inverter cannot be read at all, the accessories keep their last values for 20 minutes. After that, they do not respond
+anymore, and the log tells why. So do not rely on the cloud when a power outage also stops your router.

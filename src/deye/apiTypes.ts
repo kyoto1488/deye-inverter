@@ -7,15 +7,14 @@ export interface Info {
 }
 
 /**
- * What the cloud knows about the inverter. A number is NaN if the cloud does not deliver it, because that depends on the
- * model.
+ * What is known about the inverter. A number is NaN if Deye Cloud does not deliver it, because that depends on the model.
  */
 export interface State {
   /** When the inverter has measured all this, in milliseconds. */
   measuredAt: number;
-  /** As Deye Cloud calls them, for example "AC_NoUtillity_Fault F35". Undefined if they could not be read. */
+  /** For example "AC_NoUtillity_Fault F35" from Deye Cloud, or only "F35". Undefined if they could not be read. */
   problems: string[] | undefined;
-  /** When the power outage has begun, in milliseconds. Only known if Deye Cloud has an alert about it. */
+  /** When the power outage has begun, in milliseconds. Undefined if there is none, or if nobody has seen its beginning. */
   outageStart: number | undefined;
   /** There is electricity in the grid, even if the inverter does not take any at the moment. */
   gridConnected: boolean | undefined;

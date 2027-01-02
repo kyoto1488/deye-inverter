@@ -2,8 +2,8 @@
   "name": "@kyoto1488/homebridge-deye-inverter",
   "displayName": "Deye Inverter",
   "type": "module",
-  "version": "0.7.0",
-  "description": "Shows a Deye hybrid inverter and its battery in Apple Home, read from Deye Cloud",
+  "version": "0.8.0",
+  "description": "Shows a Deye hybrid inverter and its battery in Apple Home, read over Bluetooth or from Deye Cloud",
   "author": "kyoto1488",
   "license": "Apache-2.0",
   "homepage": "https://github.com/kyoto1488/deye-inverter#readme",
@@ -20,7 +20,8 @@
     "supports-matter",
     "deye",
     "inverter",
-    "battery"
+    "battery",
+    "bluetooth"
   ],
   "main": "dist/index.js",
   "files": [
@@ -52,6 +53,7 @@
     "typescript-eslint": "^8.77.0"
   },
   "dependencies": {
+    "@jellybrick/dbus-next": "^0.11.4",
     "@napi-rs/canvas": "^1.2.1",
     "ffmpeg-for-homebridge": "^2.2.3"
   },

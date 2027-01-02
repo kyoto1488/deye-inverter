@@ -1,5 +1,5 @@
-import type { State } from './apiTypes.js';
-import type { Alert, DeviceData, Measurement } from './cloud.js';
+import type { State } from '../apiTypes.js';
+import type { Alert, DeviceData, Measurement } from './deyeCloud.js';
 
 /** Watts, watt-hours, degrees and percents stay as they are. */
 const FACTORS: Record<string, number> = { kW: 1_000, kWh: 1_000, MWh: 1_000_000 };

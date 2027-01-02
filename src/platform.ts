@@ -13,10 +13,8 @@ import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
 import { ContactAccessory } from './accessories/contactAccessory.js';
 import type { DeviceAccessory } from './accessories/deviceAccessory.js';
 import DeyeAPI from './deye/api.js';
-import { REGIONS, type Account } from './deye/cloud.js';
+import { DataSourceFactory } from './deye/dataSourceFactory.js';
 import { EnergyMeters } from './matter/energyMeters.js';
-
-const REQUIRED_OPTIONS = ['appId', 'appSecret', 'login', 'password'] as const;
 
 /** It draws with native code. If there is none for this computer, at least everything else has to work. */
 const camera = await import('./accessories/cameraAccessory.js').catch((error: Error) => error);
@@ -65,14 +63,7 @@ export class DeyeHybridPlatform implements DynamicPlatformPlugin {
     // to start discovery of new accessories.
     this.api.on('didFinishLaunching', () => {
       this.logger.debug('Executed didFinishLaunching callback');
-
-      const missing = REQUIRED_OPTIONS.filter((option) => !this.config[option]);
-
-      if (missing.length === 0) {
-        this.connectDevice();
-      } else {
-        this.logger.error('Please complete the config of the plugin, this is missing:', missing.join(', '));
-      }
+      this.connectDevice();
     });
   }
 
@@ -95,18 +86,21 @@ export class DeyeHybridPlatform implements DynamicPlatformPlugin {
 
   private connectDevice(): void {
     const { matter } = this.api;
-    const { region, serialNumber } = this.config;
-    const [appId, appSecret, login, password] = REQUIRED_OPTIONS.map((option) => String(this.config[option]));
-    const account: Account = { region: region in REGIONS ? region : 'eu', appId, appSecret, login, password };
-    const device = new DeyeAPI(this.logger, account, serialNumber && String(serialNumber));
+    const lifetime = new AbortController();
+    const source = new DataSourceFactory(this.logger, this.config, lifetime.signal).create();
 
+    if (!source) {
+      return;
+    }
+
+    const device = new DeyeAPI(this.logger, source, lifetime.signal);
     this.showAccessories(device);
 
     if (matter) {
       void new EnergyMeters(matter, this.logger, device, this.cachedMatterAccessories).start();
     }
 
-    this.api.on('shutdown', () => device.stop());
+    this.api.on('shutdown', () => lifetime.abort());
     void device.start();
   }
 

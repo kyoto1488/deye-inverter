@@ -2,7 +2,8 @@
   "pluginAlias": "DeyeHybrid",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "The plugin reads the inverter from Deye Cloud. Create a free application at [developer.deyecloud.com](https://developer.deyecloud.com/app) and copy its App ID and App Secret. Do not give it the permission *Commission Control*, the plugin only reads.",
+  "headerDisplay": "The plugin reads the inverter from Deye Cloud, or over Bluetooth if you switch that on below. For the cloud, create a free application at [developer.deyecloud.com](https://developer.deyecloud.com/app) and copy its App ID and App Secret. Do not give it the permission *Commission Control*, the plugin only reads.",
+  "strictValidation": true,
   "schema": {
     "type": "object",
     "required": [
@@ -55,6 +56,40 @@
         "title": "Serial number of the inverter",
         "type": "string",
         "description": "Only needed if there are several inverters in your account."
+      },
+      "bluetooth": {
+        "title": "Bluetooth",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "title": "Read over Bluetooth LE",
+            "type": "boolean",
+            "default": false,
+            "description": "The values come directly from the logger of the inverter. Deye Cloud is only used when that does not work. This computer needs a Bluetooth adapter within reach of the inverter."
+          },
+          "mac": {
+            "title": "MAC address of the logger",
+            "type": "string",
+            "placeholder": "a1:b2:c3:04:e5:f6",
+            "pattern": "^([0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2}$",
+            "description": "Required. The Deye app shows it in the details of the logger as \"Module MAC Address\", and it may be written without colons.",
+            "condition": { "functionBody": "return model.bluetooth.enabled === true;" }
+          },
+          "interval": {
+            "title": "Interval in seconds",
+            "type": "integer",
+            "default": 30,
+            "minimum": 5,
+            "description": "How often the inverter is read, at least 5. Each time, the logger is connected for about 5 seconds and sends nothing to Deye Cloud.",
+            "condition": { "functionBody": "return model.bluetooth.enabled === true;" }
+          }
+        },
+        "allOf": [
+          {
+            "if": { "required": ["enabled"], "properties": { "enabled": { "const": true } } },
+            "then": { "required": ["mac"] }
+          }
+        ]
       }
     }
   }
