@@ -116,20 +116,16 @@ function formatOutageStart(start: number, timeZone?: string): string {
 }
 
 /**
- * In steps of ten minutes, and only the hours if there are many of them: more would pretend to be more precise than it is.
+ * In steps of a minute, so everybody can see that the time follows the consumption.
  */
 function formatRemainingTime(time: number): string[] {
   if (Number.isNaN(time)) {
     return ['', '', '', ''];
   }
 
-  const allMinutes = Math.max(Math.round(time * 6), 1) * 10;
+  const allMinutes = Math.max(Math.round(time * 60), 1);
   const hours = Math.floor(allMinutes / 60);
   const minutes = allMinutes % 60;
-
-  if (hours >= 10) {
-    return [String(Math.round(time)), 'ч', '', ''];
-  }
 
   return [
     ...hours ? [String(hours), 'ч'] : ['', ''],

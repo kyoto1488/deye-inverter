@@ -68,7 +68,6 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
   };
 
   const gridFrequency = measurements.getNumber('GridFrequency');
-  const batteryCurrent = withDirection(measurements.getNumber('BatteryCurrent', 'BatteryTotalCurrent'), power.battery);
 
   return {
     measuredAt: collectionTime * 1000,
@@ -80,7 +79,6 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
       temperature: measurements.getNumber('Temperature- Battery', 'BMSTemperature'),
       capacity: measurements.getNumber('BatteryRatedCapacity'),
       shutdownLevel,
-      averageCurrent: batteryCurrent,
     },
     temperature: measurements.getNumber('AC Temperature'),
     power,
@@ -92,7 +90,7 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
     current: {
       // Three-phase inverters have three of them, which cannot be shown as one
       grid: withDirection(measurements.getNumber('GridCurrentL1L2'), power.grid),
-      battery: batteryCurrent,
+      battery: withDirection(measurements.getNumber('BatteryCurrent', 'BatteryTotalCurrent'), power.battery),
     },
     frequency: {
       house: measurements.getNumber('ACOutputFrequencyR'),

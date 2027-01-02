@@ -27,8 +27,6 @@ export interface State {
     capacity: number;
     /** In percent. During a power outage, the inverter switches off at this charge. */
     shutdownLevel: number;
-    /** In amperes, with the same sign as the power, but without its peaks. */
-    averageCurrent: number;
   };
   /** The temperature of the heat sink, in degrees Celsius. */
   temperature: number;

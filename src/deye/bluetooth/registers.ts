@@ -84,7 +84,6 @@ export function decodeState(registers: Registers): State {
 
   const powerUnit = registers.get(54) === 10 ? 10 : 1;
   const gridFrequency = registers.get(79) / 100;
-  const batteryCurrent = registers.getSigned(191) / 100;
 
   return {
     measuredAt: Date.now(),
@@ -97,7 +96,6 @@ export function decodeState(registers: Registers): State {
       temperature: decodeTemperature(registers.get(182)),
       capacity: registers.get(204),
       shutdownLevel: registers.get(217),
-      averageCurrent: batteryCurrent,
     },
     temperature: decodeTemperature(registers.get(91)),
     power: {
@@ -113,7 +111,7 @@ export function decodeState(registers: Registers): State {
     },
     current: {
       grid: registers.getSigned(160) / 100,
-      battery: batteryCurrent,
+      battery: registers.getSigned(191) / 100,
     },
     frequency: {
       house: registers.get(192) / 100,

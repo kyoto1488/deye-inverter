@@ -141,10 +141,11 @@ new one about every 10 seconds. The texts are Russian.
 The beginning of a power outage comes from the alert of Deye Cloud. If there is none, it is the moment when the plugin has
 noticed the outage.
 
-The remaining time is an estimate: the ampere-hours which are missing or left, divided by the average current of the last ten
-minutes. So it is right as long as the consumption stays the same, and the last percents of a charge can take longer. Empty
-means the charge at which the inverter switches off, which is one of its settings. The plugin reads it as well, but Deye Cloud
-does not know it for every inverter. Then the plugin uses the last one which it has read over Bluetooth, or else 10 %.
+The remaining time is an estimate: the ampere-hours which are missing or left, divided by the current at this moment. Every
+reading brings a new one, so the time follows the consumption: it drops when somebody boils water and rises again afterwards.
+The last percents of a charge can take longer. Empty means the charge at which the inverter switches off, which is one of its
+settings. The plugin reads it as well, but Deye Cloud does not know it for every inverter. Then the plugin uses the last one
+which it has read over Bluetooth, or else 10 %.
 
 The video needs FFmpeg, which is installed together with the plugin. But npm 12 and later skip that unless you allow it: add
 `"allowScripts": { "ffmpeg-for-homebridge": true }` to the `package.json` in the storage folder of Homebridge, which also

@@ -3,7 +3,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Logger } from '../logger.js';
 import type { Info, State } from './apiTypes.js';
-import { getAverageCurrent } from './battery.js';
 import { isOutdated, type DataSource, type Reading } from './dataSource.js';
 
 /** In milliseconds. Even if a reading takes longer than its interval, the logger needs some time for itself. */
@@ -92,7 +91,6 @@ export default class DeyeAPI extends EventEmitter<Events> {
     }
 
     state.battery.shutdownLevel = this.getShutdownLevel(state);
-    state.battery.averageCurrent = getAverageCurrent(state, previous);
     state.outageStart = getOutageStart(state, previous);
 
     this.info = info;
