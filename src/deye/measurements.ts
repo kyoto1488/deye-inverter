@@ -1,8 +1,11 @@
 import type { State } from './apiTypes.js';
-import type { DeviceData, Measurement } from './cloud.js';
+import type { Alert, DeviceData, Measurement } from './cloud.js';
 
 /** Watts, watt-hours, degrees and percents stay as they are. */
 const FACTORS: Record<string, number> = { kW: 1_000, kWh: 1_000, MWh: 1_000_000 };
+
+/** How the cloud calls a power outage. */
+const OUTAGE_ALERT = /NoUtil/i;
 
 /**
  * What the cloud has got from the inverter. The names depend on the model, that is why there are several for one value:
@@ -48,7 +51,16 @@ function withDirection(current: number, power: number): number {
   return Math.abs(current) * Math.sign(power);
 }
 
-export function decodeState(measurements: Measurements, { collectionTime }: DeviceData, problems?: string[]): State {
+/**
+ * In milliseconds. The timestamps of the cloud are seconds, although its documentation does not tell that about the alerts.
+ */
+function getOutageStart(alerts: Alert[]): number | undefined {
+  const start = Math.max(0, ...alerts.map(({ alertName, alertStartTime }) => OUTAGE_ALERT.test(alertName) && alertStartTime || 0));
+
+  return start ? start * (start < 1e11 ? 1000 : 1) : undefined;
+}
+
+export function decodeState(measurements: Measurements, { collectionTime }: DeviceData, alerts?: Alert[]): State {
   const power = {
     house: measurements.getNumber('TotalConsumptionPower'),
     grid: measurements.getNumber('TotalGridPower'),
@@ -59,7 +71,8 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
 
   return {
     measuredAt: collectionTime * 1000,
-    problems,
+    problems: alerts?.map(({ alertName }) => alertName),
+    outageStart: getOutageStart(alerts ?? []),
     gridConnected: isGridConnected(measurements.getText('GridRelayStatus'), gridFrequency),
     battery: {
       level: measurements.getNumber('SOC', 'BMSSOC'),

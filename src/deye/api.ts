@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logging } from 'homebridge';
 
 import type { Info, State } from './apiTypes.js';
-import { DeviceState, DeyeCloud, type Account, type Inverter } from './cloud.js';
+import { DeviceState, DeyeCloud, type Account, type Alert, type Inverter } from './cloud.js';
 import { decodeState, Measurements } from './measurements.js';
 
 /**
@@ -103,8 +103,8 @@ export default class DeyeAPI extends EventEmitter<Events> {
     }
 
     const measurements = new Measurements(data.dataList);
-    const problems = data.deviceState === DeviceState.ALERT ? await this.readProblems(this.inverter) : [];
-    const state = decodeState(measurements, data, problems);
+    const alerts = data.deviceState === DeviceState.ALERT ? await this.readAlerts(this.inverter) : [];
+    const state = decodeState(measurements, data, alerts);
 
     if (!this.info) {
       this.info = {
@@ -124,11 +124,9 @@ export default class DeyeAPI extends EventEmitter<Events> {
   /**
    * The other values are useful without them, in particular during a power outage.
    */
-  private async readProblems(inverter: Inverter): Promise<string[] | undefined> {
+  private async readAlerts(inverter: Inverter): Promise<Alert[] | undefined> {
     try {
-      const alerts = await this.cloud.getOpenAlerts(inverter);
-
-      return alerts.map(({ alertName }) => alertName);
+      return await this.cloud.getOpenAlerts(inverter);
     } catch (error) {
       this.logger.debug('The alerts cannot be read:', (error as Error).message);
 

@@ -15,6 +15,8 @@ export interface State {
   measuredAt: number;
   /** As Deye Cloud calls them, for example "AC_NoUtillity_Fault F35". Undefined if they could not be read. */
   problems: string[] | undefined;
+  /** When the power outage has begun, in milliseconds. Only known if Deye Cloud has an alert about it. */
+  outageStart: number | undefined;
   /** There is electricity in the grid, even if the inverter does not take any at the moment. */
   gridConnected: boolean | undefined;
   battery: {

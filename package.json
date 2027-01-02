@@ -2,7 +2,7 @@
   "name": "@kyoto1488/homebridge-deye-inverter",
   "displayName": "Deye Inverter",
   "type": "module",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Shows a Deye hybrid inverter and its battery in Apple Home, read from Deye Cloud",
   "author": "kyoto1488",
   "license": "Apache-2.0",
@@ -24,6 +24,7 @@
   ],
   "main": "dist/index.js",
   "files": [
+    "assets",
     "dist",
     "config.schema.json"
   ],
@@ -49,5 +50,12 @@
     "rimraf": "^6.1.6",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "ffmpeg-for-homebridge": "^2.2.3"
+  },
+  "allowScripts": {
+    "ffmpeg-for-homebridge": true
   }
 }

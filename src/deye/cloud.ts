@@ -54,7 +54,9 @@ export interface DeviceData {
 
 export interface Alert {
   deviceSn: string;
+  /** For example "AC_NoUtillity_Fault F35", which is a power outage. */
   alertName: string;
+  alertStartTime?: number;
   /** 1 as long as the alert is open. */
   status: number;
 }

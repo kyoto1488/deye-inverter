@@ -10,15 +10,16 @@ import type {
 } from 'homebridge';
 
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
-import { BatteryAccessory } from './accessories/batteryAccessory.js';
 import { ContactAccessory } from './accessories/contactAccessory.js';
 import type { DeviceAccessory } from './accessories/deviceAccessory.js';
-import { TemperatureAccessory } from './accessories/temperatureAccessory.js';
 import DeyeAPI from './deye/api.js';
 import { REGIONS, type Account } from './deye/cloud.js';
 import { EnergyMeters } from './matter/energyMeters.js';
 
 const REQUIRED_OPTIONS = ['appId', 'appSecret', 'login', 'password'] as const;
+
+/** It draws with native code. If there is none for this computer, at least everything else has to work. */
+const camera = await import('./accessories/cameraAccessory.js').catch((error: Error) => error);
 
 type AccessoryContext = [platform: DeyeHybridPlatform, accessory: PlatformAccessory, device: DeyeAPI];
 type AccessoryFactory = (...context: AccessoryContext) => DeviceAccessory;
@@ -26,8 +27,13 @@ type AccessoryFactory = (...context: AccessoryContext) => DeviceAccessory;
 /** The names are a part of the UUIDs: HomeKit would take an accessory with another name for a new one. */
 const ACCESSORIES: Record<string, AccessoryFactory> = {
   'Grid': (...context) => new ContactAccessory(...context, ({ gridConnected }) => gridConnected),
-  'Battery Temperature': (...context) => new BatteryAccessory(...context),
-  'Inverter Temperature': (...context) => new TemperatureAccessory(...context, ({ temperature }) => temperature),
+  'Energy': (...context) => {
+    if (camera instanceof Error) {
+      throw camera;
+    }
+
+    return new camera.CameraAccessory(...context);
+  },
 };
 
 /**
@@ -112,11 +118,18 @@ export class DeyeHybridPlatform implements DynamicPlatformPlugin {
       const cachedAccessory = this.cachedAccessories.find((accessory) => accessory.UUID === uuid);
       const accessory = cachedAccessory ?? new this.api.platformAccessory(name, uuid);
 
-      create(this, accessory, device);
-
       if (cachedAccessory) {
         unusedAccessories.delete(cachedAccessory);
-      } else {
+      }
+
+      try {
+        create(this, accessory, device);
+      } catch (error) {
+        this.logger.error(`${name} cannot be shown:`, (error as Error).message);
+        continue;
+      }
+
+      if (!cachedAccessory) {
         this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
       }
     }

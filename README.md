@@ -57,16 +57,32 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
 | Accessory | What it shows |
 | --- | --- |
 | Grid | A contact sensor which is open as long as there is electricity in the grid, and closed during a power outage. |
-| Battery Temperature | A temperature sensor. Its details also contain the charge of the battery, whether it is charging, and whether it is low (less than 20 %). |
-| Inverter Temperature | A temperature sensor. |
+| Energy | A camera which shows the picture below. Its details also contain the charge of the battery, whether it is charging, and whether it is low (less than 20 %). |
 
 Apple Home can send a notification about a power outage: open the settings of the Grid sensor in Apple Home, tap *Status and
 Notifications* and switch on *Activity Notifications*.
 
 The log tells which failures and warnings Deye Cloud lists for the inverter.
 
-Apple Home summarizes the climate of all rooms. To keep the battery and the inverter out of it, open the settings of their
-sensors in Apple Home, tap *Status* and switch off *Include in Home Summaries*.
+## The camera
+
+HomeKit has nothing for electricity, so the plugin draws a picture and shows it as a camera:
+
+- whether there is electricity in the grid, and since when there is none
+- how much comes from the grid and from the battery, and how much the house consumes
+- the charge of the battery, and whether it is being charged
+- the temperatures of the battery and of the inverter
+
+Everything moves as soon as you open the camera. Among the other accessories, Apple Home shows a still picture and asks for a
+new one about every 10 seconds. The texts are Russian.
+
+The beginning of a power outage comes from the alert of Deye Cloud, so it is missing if there is no alert. It is shown in the
+time zone of the computer on which Homebridge runs.
+
+The video needs FFmpeg, which is installed together with the plugin. But npm 12 and later skip that unless you allow it: add
+`"allowScripts": { "ffmpeg-for-homebridge": true }` to the `package.json` in the storage folder of Homebridge, which also
+contains the `config.json`, and install the plugin again. Without it, the plugin uses the FFmpeg of your computer, if there is
+one.
 
 ## Energy
 
