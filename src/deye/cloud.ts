@@ -125,6 +125,19 @@ export class DeyeCloud {
   }
 
   /**
+   * During a power outage, the inverter switches off at this charge. It is one of its settings, in percent.
+   */
+  public async getShutdownLevel({ serialNumber }: Inverter): Promise<number> {
+    const { battShutDownCapacity } = await this.read<{ battShutDownCapacity?: number }>('/config/battery', { deviceSn: serialNumber });
+
+    if (!battShutDownCapacity) {
+      throw new Error('the setting is missing');
+    }
+
+    return battShutDownCapacity;
+  }
+
+  /**
    * Signs in first if necessary. That is also done after every failure, because the token may be the reason for it.
    */
   private async read<T>(path: string, request: object): Promise<T> {

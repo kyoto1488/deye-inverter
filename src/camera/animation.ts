@@ -1,5 +1,5 @@
 import type { State } from '../deye/apiTypes.js';
-import { isCharging, isLow } from '../deye/battery.js';
+import { getRemainingTime, isCharging, isLow } from '../deye/battery.js';
 
 /** In seconds, like all the times here. The charge needs longer than everything else. */
 const LEVEL_DURATION = 2;
@@ -52,9 +52,14 @@ interface View {
   texts: {
     mains: string;
     outage: string;
+    /** What the battery does. It is empty if there is the remaining time instead. */
     battery: string;
+    /** The label of the remaining time. */
+    remaining: string;
     batteryFlow: string;
   };
+  /** The hours and minutes, each with its unit. What is not needed is empty. */
+  remainingTime: string[];
 }
 
 /** A text which is being replaced by another one. */
@@ -78,6 +83,7 @@ export interface Scene {
   /** The hundreds, tens and ones of the charge. */
   digits: TextChange[];
   texts: Record<keyof View['texts'], TextChange>;
+  remainingTime: TextChange[];
 }
 
 function getBatteryText(state: State | undefined): string {
@@ -109,8 +115,31 @@ function formatOutageStart(start: number): string {
     : { day: 'numeric', month: 'short' });
 }
 
+/**
+ * In steps of ten minutes, and only the hours if there are many of them: more would pretend to be more precise than it is.
+ */
+function formatRemainingTime(time: number): string[] {
+  if (Number.isNaN(time)) {
+    return ['', '', '', ''];
+  }
+
+  const allMinutes = Math.max(Math.round(time * 6), 1) * 10;
+  const hours = Math.floor(allMinutes / 60);
+  const minutes = allMinutes % 60;
+
+  if (hours >= 10) {
+    return [String(Math.round(time)), 'ч', '', ''];
+  }
+
+  return [
+    ...hours ? [String(hours), 'ч'] : ['', ''],
+    ...minutes ? [(hours ? ' ' : '') + minutes, 'м'] : ['', ''],
+  ];
+}
+
 function createView(state: State | undefined): View {
   const gridConnected = state?.gridConnected;
+  const remainingTime = state ? getRemainingTime(state) : NaN;
   const charging = state !== undefined && isCharging(state);
   const { house = NaN, grid = NaN, battery = NaN } = state?.power ?? {};
 
@@ -135,9 +164,11 @@ function createView(state: State | undefined): View {
     texts: {
       mains: gridConnected === undefined ? 'Нет данных' : gridConnected ? 'Свет есть' : 'Света нет',
       outage: gridConnected === false && state?.outageStart ? ` с ${formatOutageStart(state.outageStart)}` : '',
-      battery: getBatteryText(state),
+      battery: Number.isNaN(remainingTime) ? getBatteryText(state) : '',
+      remaining: Number.isNaN(remainingTime) ? '' : 'Осталось',
       batteryFlow: charging ? 'В батарею' : 'Из батареи',
     },
+    remainingTime: formatRemainingTime(remainingTime),
   };
 }
 
@@ -190,8 +221,10 @@ function createScene(from: View, to: View, elapsed: number, time: number, distan
       mains: replace(from.texts.mains, to.texts.mains),
       outage: replace(from.texts.outage, to.texts.outage),
       battery: replace(from.texts.battery, to.texts.battery),
+      remaining: replace(from.texts.remaining, to.texts.remaining),
       batteryFlow: replace(from.texts.batteryFlow, to.texts.batteryFlow),
     },
+    remainingTime: to.remainingTime.map((part, index) => replace(from.remainingTime[index], part)),
   };
 }
 
@@ -220,11 +253,12 @@ export class Animation {
     this.to = createView(this.state);
 
     // Everything counts up from zero at the beginning, only the colors and the texts are already there
-    const { shares, numbers, texts } = this.to;
+    const { shares, numbers, texts, remainingTime } = this.to;
     this.from = {
       shares: { ...shares, charging: 0, gridFlow: 0, batteryFlow: 0 },
       numbers: { level: 0, grid: 0, battery: 0, house: 0, batteryTemperature: 0, inverterTemperature: 0 },
       texts,
+      remainingTime,
     };
 
     if (Number.isNaN(numbers.level)) {

@@ -85,6 +85,11 @@ const LEVEL: TextStyle = { size: 172, weight: 800, color: WHITE };
 const LEVEL_WIDTH = 288;
 const PERCENT: TextStyle = { size: 78, weight: 700, color: '#d5d9dc' };
 
+/** What is below the charge in the ring. */
+const BATTERY: Omit<TextStyle, 'color'> = { size: 36, weight: 700 };
+const TIME: Omit<TextStyle, 'color'> = { size: 62, weight: 800 };
+const TIME_UNIT: Omit<TextStyle, 'color'> = { size: 44, weight: 700 };
+
 /** How far a text moves while it disappears or appears. It must not reach the line above or below. */
 const TEXT_SHIFT = 8;
 
@@ -311,8 +316,7 @@ export class Picture {
     this.writePower(HOUSE_X, 466, 'Дом', numbers.house);
     this.writePower(CENTER_X, 594, texts.batteryFlow, Math.abs(numbers.battery));
 
-    this.writeLevel(scene);
-    this.write(CENTER_X, CENTER_Y + 100, 'center', { size: 37, weight: 700, color: this.mix(scene, BRIGHT), text: texts.battery });
+    this.writeBattery(scene);
   }
 
   private writePower(x: number, y: number, label: string | TextChange, power: number): void {
@@ -321,9 +325,25 @@ export class Picture {
   }
 
   /**
+   * Below the charge is either what the battery does or how long that still takes. The second one needs two lines, so the
+   * charge makes room for it, and comes back when they have disappeared.
+   */
+  private writeBattery(scene: Scene): void {
+    const { texts, remainingTime } = scene;
+    const { from, to, progress } = texts.remaining;
+    const room = 1 - (Number(from === '') * (1 - progress) + Number(to === '') * progress) ** 2;
+    const color = this.mix(scene, BRIGHT);
+
+    this.writeLevel(scene, CENTER_Y + 42 - 47 * room, 1 - 0.22 * room);
+    this.write(CENTER_X, CENTER_Y + 96, 'center', { ...BATTERY, color, text: texts.battery });
+    this.write(CENTER_X, CENTER_Y + 41, 'center', { ...LABEL, text: texts.remaining });
+    this.write(CENTER_X, CENTER_Y + 101, 'center', ...remainingTime.map((text, index) => ({ ...index % 2 ? TIME_UNIT : TIME, color, text })));
+  }
+
+  /**
    * The charge becomes smaller if it does not fit into the ring.
    */
-  private writeLevel({ digits, level }: Scene): void {
+  private writeLevel({ digits, level }: Scene, y: number, size: number): void {
     const { ctx } = this;
     const parts: Part[] = digits.map((text) => ({ ...LEVEL, text }));
 
@@ -332,10 +352,10 @@ export class Picture {
     }
 
     const width = parts.reduce((sum, part) => sum + this.measure(part), 0);
-    const scale = Math.min(LEVEL_WIDTH / width, 1);
+    const scale = Math.min(LEVEL_WIDTH / width, 1) * size;
 
     ctx.save();
-    ctx.translate(CENTER_X, CENTER_Y + 42);
+    ctx.translate(CENTER_X, y);
     ctx.scale(scale, scale);
     this.write(0, 0, 'center', ...parts);
     ctx.restore();

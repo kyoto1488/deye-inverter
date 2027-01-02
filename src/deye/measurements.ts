@@ -60,7 +60,7 @@ function getOutageStart(alerts: Alert[]): number | undefined {
   return start ? start * (start < 1e11 ? 1000 : 1) : undefined;
 }
 
-export function decodeState(measurements: Measurements, { collectionTime }: DeviceData, alerts?: Alert[]): State {
+export function decodeState(measurements: Measurements, { collectionTime }: DeviceData, shutdownLevel: number, alerts?: Alert[]): State {
   const power = {
     house: measurements.getNumber('TotalConsumptionPower'),
     grid: measurements.getNumber('TotalGridPower'),
@@ -68,6 +68,7 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
   };
 
   const gridFrequency = measurements.getNumber('GridFrequency');
+  const batteryCurrent = withDirection(measurements.getNumber('BatteryCurrent', 'BatteryTotalCurrent'), power.battery);
 
   return {
     measuredAt: collectionTime * 1000,
@@ -77,6 +78,9 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
     battery: {
       level: measurements.getNumber('SOC', 'BMSSOC'),
       temperature: measurements.getNumber('Temperature- Battery', 'BMSTemperature'),
+      capacity: measurements.getNumber('BatteryRatedCapacity'),
+      shutdownLevel,
+      averageCurrent: batteryCurrent,
     },
     temperature: measurements.getNumber('AC Temperature'),
     power,
@@ -88,7 +92,7 @@ export function decodeState(measurements: Measurements, { collectionTime }: Devi
     current: {
       // Three-phase inverters have three of them, which cannot be shown as one
       grid: withDirection(measurements.getNumber('GridCurrentL1L2'), power.grid),
-      battery: withDirection(measurements.getNumber('BatteryCurrent', 'BatteryTotalCurrent'), power.battery),
+      battery: batteryCurrent,
     },
     frequency: {
       house: measurements.getNumber('ACOutputFrequencyR'),

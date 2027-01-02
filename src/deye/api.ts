@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logging } from 'homebridge';
 
 import type { Info, State } from './apiTypes.js';
+import { getAverageCurrent } from './battery.js';
 import { DeviceState, DeyeCloud, type Account, type Alert, type Inverter } from './cloud.js';
 import { decodeState, Measurements } from './measurements.js';
 
@@ -17,6 +18,12 @@ const MAX_RETRY_INTERVAL = 10 * 60_000;
 
 /** Requests fail now and then, and loggers skip a transmission sometimes. That is not worth a warning. */
 const OUTDATED_AFTER = 20 * 60_000;
+
+/** The settings of the battery hardly ever change. */
+const SETTINGS_INTERVAL = 60 * 60_000;
+
+/** In percent. The manual of the inverter shows this one for lithium batteries. */
+const DEFAULT_SHUTDOWN_LEVEL = 10;
 
 interface Events {
   /** There is a new state, or it is not known anymore. */
@@ -36,6 +43,8 @@ export default class DeyeAPI extends EventEmitter<Events> {
   private failures = 0;
   private lastObstacle?: string;
   private lastProblems = '';
+  private shutdownLevel?: number;
+  private nextSettingsAt = 0;
 
   public constructor(
     private readonly logger: Logging,
@@ -104,7 +113,8 @@ export default class DeyeAPI extends EventEmitter<Events> {
 
     const measurements = new Measurements(data.dataList);
     const alerts = data.deviceState === DeviceState.ALERT ? await this.readAlerts(this.inverter) : [];
-    const state = decodeState(measurements, data, alerts);
+    const state = decodeState(measurements, data, await this.readShutdownLevel(this.inverter), alerts);
+    state.battery.averageCurrent = getAverageCurrent(state, this.state);
 
     if (!this.info) {
       this.info = {
@@ -132,6 +142,36 @@ export default class DeyeAPI extends EventEmitter<Events> {
 
       return undefined;
     }
+  }
+
+  /**
+   * Only the remaining time of the battery needs it, so there is a usual value instead if it cannot be read.
+   */
+  private async readShutdownLevel(inverter: Inverter): Promise<number> {
+    if (Date.now() >= this.nextSettingsAt) {
+      this.nextSettingsAt = Date.now() + SETTINGS_INTERVAL;
+
+      try {
+        const level = await this.cloud.getShutdownLevel(inverter);
+
+        if (level !== this.shutdownLevel) {
+          this.logger.info(`During a power outage, the inverter works until the charge of the battery is ${level} %`);
+        }
+
+        this.shutdownLevel = level;
+      } catch (error) {
+        const reason = (error as Error).message;
+
+        if (this.shutdownLevel || this.lifetime.signal.aborted) {
+          this.logger.debug('The settings of the battery cannot be read:', reason);
+        } else {
+          this.shutdownLevel = DEFAULT_SHUTDOWN_LEVEL;
+          this.logger.warn(`It is unknown at which charge the inverter switches off (${reason}). The remaining time assumes ${DEFAULT_SHUTDOWN_LEVEL} %.`);
+        }
+      }
+    }
+
+    return this.shutdownLevel ?? DEFAULT_SHUTDOWN_LEVEL;
   }
 
   private isOutdated(measuredAt: number): boolean {

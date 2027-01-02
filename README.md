@@ -70,7 +70,7 @@ HomeKit has nothing for electricity, so the plugin draws a picture and shows it 
 
 - whether there is electricity in the grid, and since when there is none
 - how much comes from the grid and from the battery, and how much the house consumes
-- the charge of the battery, and whether it is being charged
+- the charge of the battery, and how much time is left until it is full, or during a power outage until it is empty
 - the temperatures of the battery and of the inverter
 
 Everything moves as soon as you open the camera. Among the other accessories, Apple Home shows a still picture and asks for a
@@ -78,6 +78,11 @@ new one about every 10 seconds. The texts are Russian.
 
 The beginning of a power outage comes from the alert of Deye Cloud, so it is missing if there is no alert. It is shown in the
 time zone of the computer on which Homebridge runs.
+
+The remaining time is an estimate: the ampere-hours which are missing or left, divided by the average current of the last ten
+minutes. So it is right as long as the consumption stays the same, and the last percents of a charge can take longer. Empty
+means the charge at which the inverter switches off, which is one of its settings. The plugin reads it from the cloud. If that
+is not possible, the log tells it and the plugin assumes 10 %.
 
 The video needs FFmpeg, which is installed together with the plugin. But npm 12 and later skip that unless you allow it: add
 `"allowScripts": { "ffmpeg-for-homebridge": true }` to the `package.json` in the storage folder of Homebridge, which also
