@@ -5,7 +5,6 @@ import type {
   API,
   CameraController,
   CameraStreamingDelegate,
-  Logging,
   PrepareStreamCallback,
   PrepareStreamRequest,
   SnapshotRequest,
@@ -16,6 +15,7 @@ import type {
 } from 'homebridge';
 
 import type { State } from '../deye/apiTypes.js';
+import type { Logger } from '../logger.js';
 import { Animation, createStill } from './animation.js';
 import { LiveView, type Viewer } from './liveView.js';
 import { Picture } from './picture.js';
@@ -58,7 +58,7 @@ export class EnergyCamera implements CameraStreamingDelegate {
 
   public constructor(
     private readonly api: API,
-    private readonly logger: Logging,
+    private readonly logger: Logger,
     private readonly getState: () => State | undefined,
     private readonly timeZone?: string,
   ) {

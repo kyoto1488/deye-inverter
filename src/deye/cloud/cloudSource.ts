@@ -1,5 +1,4 @@
-import type { Logging } from 'homebridge';
-
+import type { Logger } from '../../logger.js';
 import type { Info } from '../apiTypes.js';
 import { isOutdated, type DataSource, type Reading } from '../dataSource.js';
 import { DeviceState, DeyeCloud, type Account, type Alert, type Inverter } from './deyeCloud.js';
@@ -32,12 +31,12 @@ export class CloudSource implements DataSource {
   private nextSettingsAt = 0;
 
   public constructor(
-    private readonly logger: Logging,
+    private readonly logger: Logger,
     account: Account,
     private readonly serialNumber: string | undefined,
     lifetime: AbortSignal,
   ) {
-    this.cloud = new DeyeCloud(account, lifetime);
+    this.cloud = new DeyeCloud(logger, account, lifetime);
   }
 
   public get interval(): number {
@@ -61,7 +60,6 @@ export class CloudSource implements DataSource {
 
     const data = await this.cloud.getData(this.inverter);
     const measuredAt = data.collectionTime * 1000;
-    this.logger.debug('The cloud has delivered:', JSON.stringify(data));
 
     if (isOutdated(measuredAt)) {
       throw new Error(`the inverter has not sent anything to the cloud since ${new Date(measuredAt).toLocaleString()}`);

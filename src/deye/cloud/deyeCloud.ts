@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { startStopwatch, type Logger } from '../../logger.js';
+
 /**
  * The official API of Deye Cloud, see https://developer.deyecloud.com/api. Only methods for reading are used.
  */
@@ -19,6 +21,9 @@ const STATIONS_PER_PAGE = 50;
 
 /** In seconds, like all timestamps of the cloud. */
 const ALERT_PERIOD = 30 * 24 * 60 * 60;
+
+/** People show their log to others when they need help. The name is the one of the station, which can be an address. */
+const PRIVATE_FIELDS = /"(appSecret|email|username|password|accessToken|refreshToken|name|(?:location|owner|contact)\w*)"\s*:\s*("(?:\\.|[^"\\])*"|[^\s,}]+)/g;
 
 export interface Account {
   region: keyof typeof REGIONS;
@@ -65,11 +70,16 @@ interface StationList {
   stationList?: { id: number; deviceListItems?: { deviceSn: string; deviceType: string }[] }[];
 }
 
+function hidePrivateFields(message: string): string {
+  return message.replace(PRIVATE_FIELDS, '"$1":"***"').replace(/(?<=appId=)[^\s&]+/, '***');
+}
+
 export class DeyeCloud {
   /** It is valid for 60 days, unless the password is changed. */
   private token?: string;
 
   public constructor(
+    private readonly logger: Logger,
     private readonly account: Account,
     private readonly lifetime: AbortSignal,
   ) {}
@@ -164,20 +174,28 @@ export class DeyeCloud {
   }
 
   private async send<T>(path: string, request: object, headers = {}): Promise<T> {
-    const response = await fetch(REGIONS[this.account.region] + path, {
+    const url = REGIONS[this.account.region] + path;
+    const body = JSON.stringify(request);
+    const getDuration = startStopwatch();
+    this.logger.debug(hidePrivateFields(`Deye Cloud → POST ${url} ${body}`));
+
+    const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify(request),
+      body,
       signal: AbortSignal.any([this.lifetime, AbortSignal.timeout(TIMEOUT)]),
     }).catch(({ message, cause }) => {
       throw new Error(`the cloud cannot be reached: ${cause?.code ?? cause?.message ?? message}`);
     });
 
+    const text = await response.text();
+    this.logger.debug(hidePrivateFields(`Deye Cloud ← HTTP ${response.status} after ${getDuration()}: ${text}`));
+
     if (!response.ok) {
       throw new Error(`the cloud answers with the HTTP status ${response.status}`);
     }
 
-    const answer = await response.json() as T & { success: boolean; code: string; msg: string };
+    const answer = JSON.parse(text) as T & { success: boolean; code: string; msg: string };
 
     if (!answer.success) {
       throw new Error(`the cloud answers "${answer.msg}", code ${answer.code}`);

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Logging } from 'homebridge';
 
+import type { Logger } from '../logger.js';
 import type { Info, State } from './apiTypes.js';
 import { getAverageCurrent } from './battery.js';
 import { isOutdated, type DataSource, type Reading } from './dataSource.js';
@@ -40,7 +40,7 @@ export default class DeyeAPI extends EventEmitter<Events> {
   private lastProblems = '';
 
   public constructor(
-    private readonly logger: Logging,
+    private readonly logger: Logger,
     private readonly source: DataSource,
     private readonly lifetime: AbortSignal,
   ) {
@@ -78,11 +78,8 @@ export default class DeyeAPI extends EventEmitter<Events> {
     try {
       this.showReading(await this.source.read());
     } catch (error) {
-      const { message } = error as Error;
-      this.logger.debug('Reading has failed:', message);
-
       if (!this.lifetime.aborted && (!this.state || isOutdated(this.state.measuredAt))) {
-        this.showObstacle(message);
+        this.showObstacle((error as Error).message);
       }
     }
   }

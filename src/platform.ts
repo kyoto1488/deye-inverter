@@ -14,6 +14,7 @@ import { ContactAccessory } from './accessories/contactAccessory.js';
 import type { DeviceAccessory } from './accessories/deviceAccessory.js';
 import DeyeAPI from './deye/api.js';
 import { DataSourceFactory } from './deye/dataSourceFactory.js';
+import { createLogger, type Logger } from './logger.js';
 import { EnergyMeters } from './matter/energyMeters.js';
 
 /** It draws with native code. If there is none for this computer, at least everything else has to work. */
@@ -42,18 +43,20 @@ const ACCESSORIES: Record<string, AccessoryFactory> = {
 export class DeyeHybridPlatform implements DynamicPlatformPlugin {
   public readonly Service: typeof Service;
   public readonly Characteristic: typeof Characteristic;
+  public readonly logger: Logger;
 
   // this is used to track restored cached accessories
   private readonly cachedAccessories: PlatformAccessory[] = [];
   private readonly cachedMatterAccessories: MatterAccessory[] = [];
 
   constructor(
-    public readonly logger: Logging,
+    logging: Logging,
     public readonly config: PlatformConfig,
     public readonly api: API,
   ) {
     this.Service = api.hap.Service;
     this.Characteristic = api.hap.Characteristic;
+    this.logger = createLogger(logging, config.logLevel);
 
     this.logger.debug('Finished initializing platform:', this.config.name);
 

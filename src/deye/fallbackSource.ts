@@ -1,5 +1,4 @@
-import type { Logging } from 'homebridge';
-
+import type { Logger } from '../logger.js';
 import type { DataSource, Reading } from './dataSource.js';
 
 /**
@@ -16,7 +15,7 @@ export class FallbackSource implements DataSource {
   private lastReading?: Reading;
 
   public constructor(
-    private readonly logger: Logging,
+    private readonly logger: Logger,
     private readonly preferred: DataSource,
     private readonly fallback: DataSource,
     private readonly lifetime: AbortSignal,
@@ -66,8 +65,6 @@ export class FallbackSource implements DataSource {
     if (this.active === this.preferred) {
       this.active = this.fallback;
       this.logger.error(`${this.preferred.name} does not work: ${reason}. Using ${this.fallback.name} until it works again`);
-    } else {
-      this.logger.debug(`${this.preferred.name} still does not work:`, reason);
     }
   }
 }

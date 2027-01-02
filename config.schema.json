@@ -12,7 +12,8 @@
       "appId",
       "appSecret",
       "login",
-      "password"
+      "password",
+      "logLevel"
     ],
     "properties": {
       "name": {
@@ -63,6 +64,18 @@
         "placeholder": "Europe/Berlin",
         "pattern": "^[A-Za-z]+(/[A-Za-z0-9_+-]+)+$",
         "description": "The camera shows in it when a power outage has begun. If it is empty, that is the time zone of this computer."
+      },
+      "logLevel": {
+        "title": "Log level",
+        "type": "string",
+        "default": "info",
+        "oneOf": [
+          { "title": "Error", "const": "error" },
+          { "title": "Warning", "const": "warn" },
+          { "title": "Info", "const": "info" },
+          { "title": "Debug", "const": "debug" }
+        ],
+        "description": "Error: only what does not work. Warning: also what needs attention. Info: also one line for every reading. Debug: also every request with its answer."
       },
       "bluetooth": {
         "title": "Bluetooth",

@@ -2,6 +2,8 @@ import type { EventEmitter } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { systemBus, Variant, type ClientInterface, type MessageBus, type ProxyObject } from '@jellybrick/dbus-next';
 
+import { startStopwatch, type Logger } from '../../logger.js';
+
 /**
  * Linux leaves Bluetooth to BlueZ, a service which is used over D-Bus: https://github.com/bluez/bluez/tree/master/doc
  */
@@ -73,6 +75,7 @@ export class BluetoothDevice {
   private obstacle = 'the Bluetooth service of this computer cannot be used';
 
   private constructor(
+    private readonly logger: Logger,
     private readonly bus: MessageBus,
     private readonly address: string,
   ) {}
@@ -80,11 +83,16 @@ export class BluetoothDevice {
   /**
    * Connects to a device, uses it and disconnects again, no matter what happens. Gives up when the signal is aborted.
    */
-  public static async use<T>(address: string, signal: AbortSignal, action: (device: BluetoothDevice) => Promise<T>): Promise<T> {
+  public static async use<T>(
+    logger: Logger,
+    address: string,
+    signal: AbortSignal,
+    action: (device: BluetoothDevice) => Promise<T>,
+  ): Promise<T> {
     signal.throwIfAborted();
 
     const bus = systemBus();
-    const device = new BluetoothDevice(bus, address);
+    const device = new BluetoothDevice(logger, bus, address);
 
     // Without it, this could take forever: BlueZ does not answer every call, and nobody does if the bus itself fails
     const interruption = new Promise<never>((_resolve, reject) => {
@@ -120,6 +128,9 @@ export class BluetoothDevice {
   }
 
   private async connect(): Promise<void> {
+    const getDuration = startStopwatch();
+    this.logger.debug(`Bluetooth: connecting to ${this.address}`);
+
     const dbus = (await this.bus.getProxyObject(DBUS, '/org/freedesktop/DBus')).getInterface<DBus>(DBUS);
 
     // The library would let Homebridge crash if its first call was for a service which does not exist
@@ -159,19 +170,22 @@ export class BluetoothDevice {
 
     this.objects = await manager.GetManagedObjects();
     this.obstacle = `the device ${this.address} does not answer`;
+    this.logger.debug(`Bluetooth: connected after ${getDuration()}`);
   }
 
   /**
    * BlueZ also stops searching on its own as soon as the bus is disconnected.
    */
   private async discover(adapter: Adapter, manager: ObjectManager): Promise<void> {
-    const found = new Promise<void>((resolve) => {
-      manager.on('InterfacesAdded', (path) => path === this.path && resolve());
+    const found = new Promise<Values | undefined>((resolve) => {
+      manager.on('InterfacesAdded', (path, interfaces) => path === this.path && resolve((interfaces as Objects[string])[DEVICE]));
     });
 
+    this.logger.debug('Bluetooth: searching for the device');
     await adapter.SetDiscoveryFilter({ Transport: new Variant('s', 'le') });
     await adapter.StartDiscovery();
-    await found;
+    const properties = await found;
+    this.logger.debug(`Bluetooth: found it with an RSSI of ${properties?.RSSI?.value}`);
     await adapter.StopDiscovery();
   }
 
@@ -179,7 +193,9 @@ export class BluetoothDevice {
    * BlueZ would keep the connection even if the plugin does not exist anymore.
    */
   private async disconnect(): Promise<void> {
+    const getDuration = startStopwatch();
     await this.release(this.device?.Disconnect());
+    this.logger.debug(`Bluetooth: disconnected after ${getDuration()}`);
   }
 
   /**

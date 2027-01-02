@@ -1,10 +1,12 @@
-import type { Logging, PlatformConfig } from 'homebridge';
+import type { PlatformConfig } from 'homebridge';
 
+import type { Logger } from '../logger.js';
 import { BluetoothSource } from './bluetooth/bluetoothSource.js';
 import { CloudSource } from './cloud/cloudSource.js';
 import { REGIONS } from './cloud/deyeCloud.js';
 import type { DataSource } from './dataSource.js';
 import { FallbackSource } from './fallbackSource.js';
+import { LoggedSource } from './loggedSource.js';
 
 const ACCOUNT_OPTIONS = ['appId', 'appSecret', 'login', 'password'] as const;
 
@@ -27,7 +29,7 @@ function parseMac(mac: unknown): string | undefined {
  */
 export class DataSourceFactory {
   public constructor(
-    private readonly logger: Logging,
+    private readonly logger: Logger,
     private readonly config: PlatformConfig,
     private readonly lifetime: AbortSignal,
   ) {}
@@ -37,8 +39,8 @@ export class DataSourceFactory {
    * config is not sufficient for any of them.
    */
   public create(): DataSource | undefined {
-    const bluetooth = this.createBluetoothSource();
-    const cloud = this.createCloudSource();
+    const [bluetooth, cloud] = [this.createBluetoothSource(), this.createCloudSource()]
+      .map((source) => source && new LoggedSource(this.logger, source, this.lifetime));
 
     return bluetooth && cloud ? new FallbackSource(this.logger, bluetooth, cloud, this.lifetime) : bluetooth ?? cloud;
   }

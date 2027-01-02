@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Logging } from 'homebridge';
 
+import type { Logger } from '../../logger.js';
 import type { DataSource, Reading } from '../dataSource.js';
 import { BluetoothDevice } from './bluetoothDevice.js';
 import { DataLogger } from './dataLogger.js';
@@ -30,7 +30,7 @@ export class BluetoothSource implements DataSource {
   private currentReading?: Promise<Reading>;
 
   public constructor(
-    private readonly logger: Logging,
+    private readonly logger: Logger,
     private readonly address: string,
     public readonly interval: number,
     private readonly lifetime: AbortSignal,
@@ -49,7 +49,6 @@ export class BluetoothSource implements DataSource {
     await this.readBlocks(withSettings ? [...SETTINGS, MEASUREMENTS] : [MEASUREMENTS]);
 
     const reading = { state: decodeState(this.registers), info: decodeInfo(this.registers) };
-    this.logger.debug('The logger has delivered:', JSON.stringify(reading));
 
     if (withSettings) {
       this.nextSettingsAt = performance.now() + SETTINGS_INTERVAL;
@@ -68,11 +67,11 @@ export class BluetoothSource implements DataSource {
       try {
         return await this.connectAndRead(blocks);
       } catch (error) {
-        if (performance.now() >= end) {
+        if (this.lifetime.aborted || performance.now() >= end) {
           throw error;
         }
 
-        this.logger.debug('Another attempt is necessary:', (error as Error).message);
+        this.logger.debug(`Bluetooth: another attempt is necessary, because ${(error as Error).message}`);
         await sleep(PAUSE, undefined, { signal: this.lifetime });
       }
     }
@@ -84,8 +83,8 @@ export class BluetoothSource implements DataSource {
   private connectAndRead(blocks: Block[]): Promise<void> {
     const signal = AbortSignal.any([this.lifetime, AbortSignal.timeout(ATTEMPT_TIMEOUT)]);
 
-    return BluetoothDevice.use(this.address, signal, async (device) => {
-      const dataLogger = await DataLogger.open(device);
+    return BluetoothDevice.use(this.logger, this.address, signal, async (device) => {
+      const dataLogger = await DataLogger.open(this.logger, device);
 
       for (const block of blocks) {
         this.registers.add(block, await dataLogger.read(block));

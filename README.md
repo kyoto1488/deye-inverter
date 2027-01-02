@@ -45,6 +45,7 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
       "login": "someone@example.com",
       "password": "your password",
       "timeZone": "Europe/Berlin",
+      "logLevel": "info",
       "bluetooth": {
         "enabled": true,
         "mac": "a1:b2:c3:04:e5:f6",
@@ -64,6 +65,7 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
 | `password` | The password of your Deye Cloud account. Only its SHA-256 hash is sent, as the API requires it. |
 | `serialNumber` | Only needed if there are several inverters in your account. |
 | `timeZone` | The camera shows in it when a power outage has begun. Without it, that is the time zone of the computer on which Homebridge runs, and servers often use UTC. |
+| `logLevel` | How much the plugin writes into [the log](#the-log): `error`, `warn`, `info` or `debug`. The default is `info`. |
 | `bluetooth.enabled` | Whether the inverter is read over Bluetooth. Deye Cloud is then only used when that does not work. |
 | `bluetooth.mac` | The MAC address of the logger, with or without colons. |
 | `bluetooth.interval` | How often the inverter is read over Bluetooth, in seconds. The default is 30, and 5 is the minimum. |
@@ -93,8 +95,9 @@ The plugin connects to the logger for every reading and disconnects afterwards, 
 reading never begins before the last one has ended, even if the interval is shorter.
 
 Connections fail now and then, in particular with a weak signal. The plugin then tries it again for about 20 seconds, and once
-more with the next reading. If nothing has worked for 2 minutes, or not even the first reading has, the log contains an error and the plugin
-reads Deye Cloud every 2 minutes, until Bluetooth works again. This command shows how strong the signal of the logger is:
+more with the next reading. If nothing has worked for 2 minutes, or not even the first reading has, the log contains an error
+and the plugin reads Deye Cloud every 2 minutes, until Bluetooth works again. This command shows how strong the signal of the
+logger is:
 
 ```shell
 bluetoothctl --timeout 15 scan le | grep -i a1:b2:c3:04:e5:f6
@@ -173,3 +176,32 @@ of the 100000 requests which are free every month, and twice as many while there
 
 If the inverter cannot be read at all, the accessories keep their last values for 20 minutes. After that, they do not respond
 anymore, and the log tells why. So do not rely on the cloud when a power outage also stops your router.
+
+## The log
+
+The option `logLevel` decides what the plugin writes. Every level also includes the ones above it:
+
+| Level | What it contains |
+| --- | --- |
+| `error` | What does not work, for example Bluetooth. |
+| `warn` | What needs attention, for example a failure which the inverter reports. |
+| `info` | One line for every reading: where it comes from, how long it took and the most important values. |
+| `debug` | Every request and its complete answer. Homebridge itself does not have to run in debug mode for that. |
+
+This is a reading with the level `debug`, whose last line is also there with `info`:
+
+```text
+[debug] Bluetooth: connecting to A1:B2:C3:04:E5:F6
+[debug] Bluetooth: connected after 1.4 s
+[debug] Bluetooth → AT+INVDATA=8,01030048007B85FF (registers 72 to 194)
+[debug] Bluetooth ← after 1.1 s: +ok=0103F603FF0000032B0000005B0000064C...
+[debug] Bluetooth: disconnected after 2.2 s
+[debug] Bluetooth has delivered {"state":{"measuredAt":1800000000000,"problems":[],"gridConnected":true,...
+Bluetooth has answered in 5.2 s: grid 1250 W, house 350 W, battery 76 %, charging with 900 W
+```
+
+The Homebridge UI only keeps the last part of a long log. With `debug` and an interval of 15 seconds, that can be less than half
+an hour, so switch it on only as long as you need it.
+
+The log never contains your Deye Cloud account, the application or the location of your station. But it does contain the serial
+number of the inverter and the MAC address of the logger.

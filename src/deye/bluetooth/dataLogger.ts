@@ -1,5 +1,6 @@
 import { EventEmitter, once } from 'node:events';
 
+import { startStopwatch, type Logger } from '../../logger.js';
 import type { BluetoothDevice } from './bluetoothDevice.js';
 import { decodeResponse, encodeRequest, type Block } from './modbus.js';
 
@@ -26,17 +27,20 @@ export class DataLogger {
   private readonly receiver = new EventEmitter<{ data: [] }>();
   private received = '';
 
-  private constructor(private readonly device: BluetoothDevice) {}
+  private constructor(
+    private readonly logger: Logger,
+    private readonly device: BluetoothDevice,
+  ) {}
 
-  public static async open(device: BluetoothDevice): Promise<DataLogger> {
-    const logger = new DataLogger(device);
+  public static async open(logger: Logger, device: BluetoothDevice): Promise<DataLogger> {
+    const dataLogger = new DataLogger(logger, device);
 
     await device.subscribe(ANSWERS, (data) => {
-      logger.received += data.toString('latin1');
-      logger.receiver.emit('data');
+      dataLogger.received += data.toString('latin1');
+      dataLogger.receiver.emit('data');
     });
 
-    return logger;
+    return dataLogger;
   }
 
   /**
@@ -45,10 +49,21 @@ export class DataLogger {
    */
   public async read(block: Block): Promise<number[]> {
     const request = encodeRequest(block);
+    const command = `AT+INVDATA=${request.length},${request.toString('hex').toUpperCase()}`;
+    const getDuration = startStopwatch();
 
+    this.logger.debug(`Bluetooth → ${command} (registers ${block.first} to ${block.first + block.count - 1})`);
     this.received = '';
-    await this.device.write(COMMANDS, Buffer.from(`AT+INVDATA=${request.length},${request.toString('hex').toUpperCase()}\n`));
+    await this.device.write(COMMANDS, Buffer.from(`${command}\n`));
 
+    try {
+      return await this.receive(block);
+    } finally {
+      this.logger.debug(`Bluetooth ← after ${getDuration()}: ${this.received.trim() || 'nothing'}`);
+    }
+  }
+
+  private async receive(block: Block): Promise<number[]> {
     while (true) {
       const values = findValues(this.received, block);
 

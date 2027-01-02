@@ -1,7 +1,8 @@
-import type { Logging, MatterAccessory, MatterAPI } from 'homebridge';
+import type { MatterAccessory, MatterAPI } from 'homebridge';
 
 import type DeyeAPI from '../deye/api.js';
 import type { State } from '../deye/apiTypes.js';
+import type { Logger } from '../logger.js';
 import { PLATFORM_NAME, PLUGIN_NAME } from '../settings.js';
 
 type Measurement = 'activePower' | 'voltage' | 'activeCurrent' | 'frequency';
@@ -70,7 +71,7 @@ export class EnergyMeters {
 
   public constructor(
     private readonly matter: MatterAPI,
-    private readonly logger: Logging,
+    private readonly logger: Logger,
     private readonly device: DeyeAPI,
     private readonly cachedAccessories: MatterAccessory[],
   ) {}
