@@ -88,7 +88,7 @@ export default class DeyeAPI extends EventEmitter<Events> {
     const previous = this.state;
 
     if (!previous) {
-      this.logger.info(`Reading the inverter ${info.serialNumber} via ${this.source.name} every ${this.source.interval / 1000} seconds`);
+      this.logger.info(`Reading the inverter ${info.serialNumber} via ${this.source.name}`);
     }
 
     state.battery.shutdownLevel = this.getShutdownLevel(state);

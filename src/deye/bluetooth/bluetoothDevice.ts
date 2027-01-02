@@ -15,6 +15,9 @@ const DBUS = 'org.freedesktop.DBus';
 const OBJECT_MANAGER = 'org.freedesktop.DBus.ObjectManager';
 const PROPERTIES = 'org.freedesktop.DBus.Properties';
 
+/** In milliseconds. It normally takes 1 to 4 seconds, but some devices are connected and then do not tell their services. */
+const CONNECT_TIMEOUT = 7_000;
+
 /** In milliseconds. BlueZ itself always takes 2 seconds to disconnect. */
 const DISCONNECT_TIMEOUT = 5_000;
 
@@ -63,6 +66,22 @@ function watchProperty(object: ProxyObject, name: string, listener: (value: unkn
 }
 
 /**
+ * BlueZ does not answer every call.
+ */
+async function withTimeout<T>(call: T | Promise<T>, timeout: number): Promise<T> {
+  const timer = new AbortController();
+  const expiry = sleep(timeout, undefined, { signal: timer.signal }).then(() => {
+    throw new Error(`no success within ${timeout / 1000} seconds`);
+  });
+
+  try {
+    return await Promise.race([call, expiry]);
+  } finally {
+    timer.abort();
+  }
+}
+
+/**
  * A device which speaks Bluetooth LE. It only exists while `use()` takes care of its connection.
  */
 export class BluetoothDevice {
@@ -106,8 +125,9 @@ export class BluetoothDevice {
 
       return result;
     } catch (error) {
+      const { obstacle } = device;
       await device.forget();
-      throw new Error(`${device.obstacle} (${(error as Error).message})`, { cause: error });
+      throw new Error(`${obstacle} (${(error as Error).message})`, { cause: error });
     } finally {
       bus.disconnect();
     }
@@ -129,8 +149,6 @@ export class BluetoothDevice {
 
   private async connect(): Promise<void> {
     const getDuration = startStopwatch();
-    this.logger.debug(`Bluetooth: connecting to ${this.address}`);
-
     const dbus = (await this.bus.getProxyObject(DBUS, '/org/freedesktop/DBus')).getInterface<DBus>(DBUS);
 
     // The library would let Homebridge crash if its first call was for a service which does not exist
@@ -156,6 +174,17 @@ export class BluetoothDevice {
     }
 
     this.obstacle = `the device ${this.address} cannot be connected`;
+    await withTimeout(this.openConnection(), CONNECT_TIMEOUT);
+
+    this.objects = await manager.GetManagedObjects();
+    this.obstacle = `the device ${this.address} does not answer`;
+    this.logger.debug(`Bluetooth: connected after ${getDuration()}`);
+  }
+
+  /**
+   * The services are what a device offers. Without them, it cannot be used.
+   */
+  private async openConnection(): Promise<void> {
     const object = await this.getObject(this.path);
     const servicesResolved = new Promise<void>((resolve) => {
       watchProperty(object, 'ServicesResolved', (value) => value && resolve());
@@ -167,10 +196,6 @@ export class BluetoothDevice {
     if (!(await object.getInterface<Properties>(PROPERTIES).Get(DEVICE, 'ServicesResolved')).value) {
       await servicesResolved;
     }
-
-    this.objects = await manager.GetManagedObjects();
-    this.obstacle = `the device ${this.address} does not answer`;
-    this.logger.debug(`Bluetooth: connected after ${getDuration()}`);
   }
 
   /**
@@ -181,11 +206,10 @@ export class BluetoothDevice {
       manager.on('InterfacesAdded', (path, interfaces) => path === this.path && resolve((interfaces as Objects[string])[DEVICE]));
     });
 
-    this.logger.debug('Bluetooth: searching for the device');
     await adapter.SetDiscoveryFilter({ Transport: new Variant('s', 'le') });
     await adapter.StartDiscovery();
     const properties = await found;
-    this.logger.debug(`Bluetooth: found it with an RSSI of ${properties?.RSSI?.value}`);
+    this.logger.debug(`Bluetooth: found the device with an RSSI of ${properties?.RSSI?.value}`);
     await adapter.StopDiscovery();
   }
 
@@ -207,10 +231,10 @@ export class BluetoothDevice {
   }
 
   /**
-   * It does not matter if this fails, and nobody waits for it forever.
+   * It does not matter if this fails.
    */
   private async release(call: Promise<void> | undefined): Promise<void> {
-    await Promise.race([call?.catch(() => {}), sleep(DISCONNECT_TIMEOUT, undefined, { ref: false })]);
+    await withTimeout<void>(call, DISCONNECT_TIMEOUT).catch(() => {});
   }
 
   private getCharacteristic(uuid: string): Promise<ProxyObject> {

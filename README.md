@@ -94,16 +94,17 @@ bluetoothctl --timeout 15 scan le | grep AP_
 The plugin connects to the logger for every reading and disconnects afterwards, which takes 5 to 10 seconds altogether. The next
 reading never begins before the last one has ended, even if the interval is shorter.
 
-Connections fail now and then, in particular with a weak signal. The plugin then tries it again for about 20 seconds, and once
-more with the next reading. If nothing has worked for 2 minutes, or not even the first reading has, the log contains an error
-and the plugin reads Deye Cloud every 2 minutes, until Bluetooth works again. This command shows how strong the signal of the
-logger is:
+Connections fail now and then, and with a weak signal most of them do. That is why the plugin tries it again and again. If
+nothing has worked for 2 minutes, the log contains an error, and the plugin also reads Deye Cloud every 2 minutes until
+Bluetooth works again. This command shows how strong the signal of the logger is:
 
 ```shell
 bluetoothctl --timeout 15 scan le | grep -i a1:b2:c3:04:e5:f6
 ```
 
-An RSSI of about -70 is good. Below -85 many connections fail, so the adapter should be closer to the inverter.
+An RSSI of about -70 is good. Below -85 many connections fail, so the adapter should be closer to the inverter. A USB extension
+cable can help as well, because USB 3 ports disturb Bluetooth. With the log level `debug`, the log contains every attempt which
+has failed.
 
 The logger only accepts one connection at a time, and it does not send anything to Deye Cloud as long as somebody is connected.
 An interval of 30 seconds should leave enough time for that. If it is much shorter, the data in the cloud and in the Deye app

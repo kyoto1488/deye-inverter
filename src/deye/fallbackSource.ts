@@ -2,17 +2,12 @@ import type { Logger } from '../logger.js';
 import type { DataSource, Reading } from './dataSource.js';
 
 /**
- * In milliseconds. As long as the last reading is not older, a failure of the preferred source does not matter. The fallback
- * is Deye Cloud, and its data are not newer.
- */
-const PATIENCE = 2 * 60_000;
-
-/**
  * Reads the inverter from the preferred source. If that does not work, it uses the other one and keeps trying.
  */
 export class FallbackSource implements DataSource {
   private active: DataSource;
   private lastReading?: Reading;
+  private nextFallbackAt = 0;
 
   public constructor(
     private readonly logger: Logger,
@@ -27,8 +22,11 @@ export class FallbackSource implements DataSource {
     return this.active.name;
   }
 
+  /**
+   * Also while the fallback is used, because the preferred source is always tried first.
+   */
   public get interval(): number {
-    return this.active.interval;
+    return this.preferred.interval;
   }
 
   public async read(): Promise<Reading> {
@@ -40,18 +38,27 @@ export class FallbackSource implements DataSource {
     } catch (error) {
       // It also fails when Homebridge stops, and that is not worth an error
       this.lifetime.throwIfAborted();
+      this.switchOver((error as Error).message);
 
-      if (this.lastReading && Date.now() - this.lastReading.state.measuredAt < PATIENCE) {
+      if (performance.now() < this.nextFallbackAt) {
         throw error;
       }
-
-      this.switchOver((error as Error).message);
     }
 
-    const reading = await this.fallback.read();
+    return this.readFallback();
+  }
 
-    // The fallback may be some minutes behind and not know yet what the preferred source has already seen
-    return this.lastReading && this.lastReading.state.measuredAt > reading.state.measuredAt ? this.lastReading : reading;
+  private async readFallback(): Promise<Reading> {
+    const startedAt = performance.now();
+
+    try {
+      const reading = await this.fallback.read();
+
+      // The fallback may be some minutes behind and not know yet what the preferred source has already seen
+      return this.lastReading && this.lastReading.state.measuredAt > reading.state.measuredAt ? this.lastReading : reading;
+    } finally {
+      this.nextFallbackAt = startedAt + this.fallback.interval;
+    }
   }
 
   private useAgain(): void {
