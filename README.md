@@ -44,6 +44,7 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
       "appSecret": "0123456789abcdef",
       "login": "someone@example.com",
       "password": "your password",
+      "timeZone": "Europe/Berlin",
       "bluetooth": {
         "enabled": true,
         "mac": "a1:b2:c3:04:e5:f6",
@@ -62,6 +63,7 @@ The settings page of the plugin in the Homebridge UI asks for everything. This i
 | `login` | The email address or the user name of your Deye Cloud account. |
 | `password` | The password of your Deye Cloud account. Only its SHA-256 hash is sent, as the API requires it. |
 | `serialNumber` | Only needed if there are several inverters in your account. |
+| `timeZone` | The camera shows in it when a power outage has begun. Without it, that is the time zone of the computer on which Homebridge runs, and servers often use UTC. |
 | `bluetooth.enabled` | Whether the inverter is read over Bluetooth. Deye Cloud is then only used when that does not work. |
 | `bluetooth.mac` | The MAC address of the logger, with or without colons. |
 | `bluetooth.interval` | How often the inverter is read over Bluetooth, in seconds. The default is 30, and 5 is the minimum. |
@@ -88,9 +90,17 @@ bluetoothctl --timeout 15 scan le | grep AP_
 ```
 
 The plugin connects to the logger for every reading and disconnects afterwards, which takes 5 to 10 seconds altogether. The next
-reading never begins before the last one has ended, even if the interval is shorter. If the logger does not answer, the plugin
-gives up after 15 seconds at the latest and tries it once more. If that does not work either, the log contains an error and the
-plugin reads Deye Cloud every 2 minutes, until Bluetooth works again.
+reading never begins before the last one has ended, even if the interval is shorter.
+
+Connections fail now and then, in particular with a weak signal. The plugin then tries it again for about 20 seconds, and once
+more with the next reading. If nothing has worked for 2 minutes, or not even the first reading has, the log contains an error and the plugin
+reads Deye Cloud every 2 minutes, until Bluetooth works again. This command shows how strong the signal of the logger is:
+
+```shell
+bluetoothctl --timeout 15 scan le | grep -i a1:b2:c3:04:e5:f6
+```
+
+An RSSI of about -70 is good. Below -85 many connections fail, so the adapter should be closer to the inverter.
 
 The logger only accepts one connection at a time, and it does not send anything to Deye Cloud as long as somebody is connected.
 An interval of 30 seconds should leave enough time for that. If it is much shorter, the data in the cloud and in the Deye app
@@ -125,12 +135,12 @@ Everything moves as soon as you open the camera. Among the other accessories, Ap
 new one about every 10 seconds. The texts are Russian.
 
 The beginning of a power outage comes from the alert of Deye Cloud. If there is none, it is the moment when the plugin has
-noticed the outage. It is shown in the time zone of the computer on which Homebridge runs.
+noticed the outage.
 
 The remaining time is an estimate: the ampere-hours which are missing or left, divided by the average current of the last ten
 minutes. So it is right as long as the consumption stays the same, and the last percents of a charge can take longer. Empty
-means the charge at which the inverter switches off, which is one of its settings. The plugin reads it as well. If the cloud does
-not deliver it, the log tells that and the plugin assumes 10 %.
+means the charge at which the inverter switches off, which is one of its settings. The plugin reads it as well, but Deye Cloud
+does not know it for every inverter. Then the plugin uses the last one which it has read over Bluetooth, or else 10 %.
 
 The video needs FFmpeg, which is installed together with the plugin. But npm 12 and later skip that unless you allow it: add
 `"allowScripts": { "ffmpeg-for-homebridge": true }` to the `package.json` in the storage folder of Homebridge, which also

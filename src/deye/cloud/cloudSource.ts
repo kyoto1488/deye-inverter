@@ -17,9 +17,6 @@ const MAX_RETRY_INTERVAL = 10 * 60_000;
 /** The settings of the battery hardly ever change. */
 const SETTINGS_INTERVAL = 60 * 60_000;
 
-/** In percent. The manual of the inverter shows this one for lithium batteries. */
-const DEFAULT_SHUTDOWN_LEVEL = 10;
-
 /**
  * Reads the inverter from Deye Cloud, which gets the data from its logger.
  */
@@ -31,14 +28,14 @@ export class CloudSource implements DataSource {
   private inverter?: Inverter;
   private info?: Info;
   private failures = 0;
-  private shutdownLevel?: number;
+  private shutdownLevel = NaN;
   private nextSettingsAt = 0;
 
   public constructor(
     private readonly logger: Logging,
     account: Account,
     private readonly serialNumber: string | undefined,
-    private readonly lifetime: AbortSignal,
+    lifetime: AbortSignal,
   ) {
     this.cloud = new DeyeCloud(account, lifetime);
   }
@@ -103,7 +100,7 @@ export class CloudSource implements DataSource {
   }
 
   /**
-   * Only the remaining time of the battery needs it, so there is a usual value instead if it cannot be read.
+   * It is NaN if the cloud does not know this setting of the inverter.
    */
   private async readShutdownLevel(inverter: Inverter): Promise<number> {
     if (Date.now() >= this.nextSettingsAt) {
@@ -112,17 +109,10 @@ export class CloudSource implements DataSource {
       try {
         this.shutdownLevel = await this.cloud.getShutdownLevel(inverter);
       } catch (error) {
-        const reason = (error as Error).message;
-
-        if (this.shutdownLevel || this.lifetime.aborted) {
-          this.logger.debug('The settings of the battery cannot be read:', reason);
-        } else {
-          this.shutdownLevel = DEFAULT_SHUTDOWN_LEVEL;
-          this.logger.warn(`The settings of the battery cannot be read (${reason}), so the plugin assumes the usual ones`);
-        }
+        this.logger.debug('The settings of the battery cannot be read:', (error as Error).message);
       }
     }
 
-    return this.shutdownLevel ?? DEFAULT_SHUTDOWN_LEVEL;
+    return this.shutdownLevel;
   }
 }

@@ -57,6 +57,13 @@
         "type": "string",
         "description": "Only needed if there are several inverters in your account."
       },
+      "timeZone": {
+        "title": "Time zone",
+        "type": "string",
+        "placeholder": "Europe/Berlin",
+        "pattern": "^[A-Za-z]+(/[A-Za-z0-9_+-]+)+$",
+        "description": "The camera shows in it when a power outage has begun. If it is empty, that is the time zone of this computer."
+      },
       "bluetooth": {
         "title": "Bluetooth",
         "type": "object",

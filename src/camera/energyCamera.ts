@@ -16,7 +16,7 @@ import type {
 } from 'homebridge';
 
 import type { State } from '../deye/apiTypes.js';
-import { createStill } from './animation.js';
+import { Animation, createStill } from './animation.js';
 import { LiveView, type Viewer } from './liveView.js';
 import { Picture } from './picture.js';
 
@@ -60,6 +60,7 @@ export class EnergyCamera implements CameraStreamingDelegate {
     private readonly api: API,
     private readonly logger: Logging,
     private readonly getState: () => State | undefined,
+    private readonly timeZone?: string,
   ) {
     const { CameraController, H264Level, H264Profile, SRTPCryptoSuites } = api.hap;
 
@@ -85,7 +86,7 @@ export class EnergyCamera implements CameraStreamingDelegate {
    * Apple Home asks for a picture every few seconds as long as it shows the camera among the other accessories.
    */
   public async handleSnapshotRequest({ width, height }: SnapshotRequest, callback: SnapshotRequestCallback): Promise<void> {
-    const picture = new Picture(width, height).draw(createStill(this.getState()));
+    const picture = new Picture(width, height).draw(createStill(this.getState(), this.timeZone));
 
     callback(undefined, await picture.toJpeg());
   }
@@ -148,7 +149,7 @@ export class EnergyCamera implements CameraStreamingDelegate {
 
     this.logger.debug(`Live view: ${video.width} x ${video.height}, ${video.fps} pictures per second, up to ${video.max_bit_rate} kbit/s`);
 
-    session.liveView = new LiveView(video, session.viewer, this.getState, (reason) => {
+    session.liveView = new LiveView(video, session.viewer, new Animation(this.getState, this.timeZone), (reason) => {
       this.logger.error('The live view of the camera has failed:', reason);
       this.controller.forceStopStreamingSession(sessionID);
     });

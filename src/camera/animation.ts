@@ -109,10 +109,10 @@ function getBatteryText(state: State | undefined): string {
 /**
  * The time, or the date if that was more than a day ago.
  */
-function formatOutageStart(start: number): string {
+function formatOutageStart(start: number, timeZone?: string): string {
   return new Date(start).toLocaleString('ru', Date.now() - start < DAY
-    ? { hour: '2-digit', minute: '2-digit' }
-    : { day: 'numeric', month: 'short' });
+    ? { hour: '2-digit', minute: '2-digit', timeZone }
+    : { day: 'numeric', month: 'short', timeZone });
 }
 
 /**
@@ -137,7 +137,7 @@ function formatRemainingTime(time: number): string[] {
   ];
 }
 
-function createView(state: State | undefined): View {
+function createView(state: State | undefined, timeZone?: string): View {
   const gridConnected = state?.gridConnected;
   const remainingTime = state ? getRemainingTime(state) : NaN;
   const charging = state !== undefined && isCharging(state);
@@ -163,7 +163,7 @@ function createView(state: State | undefined): View {
     },
     texts: {
       mains: gridConnected === undefined ? 'Нет данных' : gridConnected ? 'Свет есть' : 'Света нет',
-      outage: gridConnected === false && state?.outageStart ? ` с ${formatOutageStart(state.outageStart)}` : '',
+      outage: gridConnected === false && state?.outageStart ? ` с ${formatOutageStart(state.outageStart, timeZone)}` : '',
       battery: Number.isNaN(remainingTime) ? getBatteryText(state) : '',
       remaining: Number.isNaN(remainingTime) ? '' : 'Осталось',
       batteryFlow: charging ? 'В батарею' : 'Из батареи',
@@ -230,9 +230,11 @@ function createScene(from: View, to: View, elapsed: number, time: number, distan
 
 /**
  * The picture for Apple Home while nobody has opened the camera.
+ *
+ * @param timeZone For the beginning of a power outage. Without it, that is shown in the time zone of this computer.
  */
-export function createStill(state: State | undefined): Scene {
-  const view = createView(state);
+export function createStill(state: State | undefined, timeZone?: string): Scene {
+  const view = createView(state, timeZone);
 
   return createScene(view, view, LEVEL_DURATION, STILL_TIME, 0);
 }
@@ -248,9 +250,12 @@ export class Animation {
   private time = 0;
   private distance = 0;
 
-  public constructor(private readonly getState: () => State | undefined) {
+  public constructor(
+    private readonly getState: () => State | undefined,
+    private readonly timeZone?: string,
+  ) {
     this.state = getState();
-    this.to = createView(this.state);
+    this.to = createView(this.state, timeZone);
 
     // Everything counts up from zero at the beginning, only the colors and the texts are already there
     const { shares, numbers, texts, remainingTime } = this.to;
@@ -276,7 +281,7 @@ export class Animation {
     if (state !== this.state && time >= this.start + LEVEL_DURATION) {
       this.state = state;
       this.from = this.to;
-      this.to = createView(state);
+      this.to = createView(state, this.timeZone);
       this.start = time;
     }
 

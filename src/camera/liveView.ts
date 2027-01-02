@@ -5,7 +5,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import ffmpegPath from 'ffmpeg-for-homebridge';
 import type { StartStreamRequest } from 'homebridge';
 
-import type { State } from '../deye/apiTypes.js';
 import { Animation } from './animation.js';
 import { Picture } from './picture.js';
 
@@ -72,7 +71,7 @@ export class LiveView {
   public constructor(
     private readonly video: Video,
     viewer: Viewer,
-    private readonly getState: () => State | undefined,
+    private readonly animation: Animation,
     private readonly onFailure: (reason: string) => void,
   ) {
     this.ffmpeg = spawn(ffmpegPath ?? 'ffmpeg', createArguments(video, viewer), { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -108,12 +107,11 @@ export class LiveView {
   private async play(): Promise<void> {
     const { width, height, fps } = this.video;
     const picture = new Picture(width, height);
-    const animation = new Animation(this.getState);
     const start = performance.now();
     let nextPicture = start;
 
     while (this.isRunning) {
-      picture.draw(animation.getScene((performance.now() - start) / 1000));
+      picture.draw(this.animation.getScene((performance.now() - start) / 1000));
       await this.send(picture.toPixels());
 
       const now = performance.now();

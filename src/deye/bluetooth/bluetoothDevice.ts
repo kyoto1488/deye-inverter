@@ -13,7 +13,7 @@ const DBUS = 'org.freedesktop.DBus';
 const OBJECT_MANAGER = 'org.freedesktop.DBus.ObjectManager';
 const PROPERTIES = 'org.freedesktop.DBus.Properties';
 
-/** In milliseconds. BlueZ itself always takes 2 seconds for it. */
+/** In milliseconds. BlueZ itself always takes 2 seconds to disconnect. */
 const DISCONNECT_TIMEOUT = 5_000;
 
 type Values = Record<string, Variant>;
@@ -37,6 +37,7 @@ interface Adapter extends ClientInterface {
   SetDiscoveryFilter(filter: Values): Promise<void>;
   StartDiscovery(): Promise<void>;
   StopDiscovery(): Promise<void>;
+  RemoveDevice(path: string): Promise<void>;
 }
 
 interface Device extends ClientInterface {
@@ -65,6 +66,7 @@ function watchProperty(object: ProxyObject, name: string, listener: (value: unkn
 export class BluetoothDevice {
   private path = '';
   private objects: Objects = {};
+  private adapter?: Adapter;
   private device?: Device;
 
   /** What does not work if it fails now. */
@@ -91,11 +93,14 @@ export class BluetoothDevice {
     });
 
     try {
-      return await Promise.race([device.connect().then(() => action(device)), interruption]);
+      const result = await Promise.race([device.connect().then(() => action(device)), interruption]);
+      await device.disconnect();
+
+      return result;
     } catch (error) {
+      await device.forget();
       throw new Error(`${device.obstacle} (${(error as Error).message})`, { cause: error });
     } finally {
-      await device.disconnect();
       bus.disconnect();
     }
   }
@@ -131,11 +136,12 @@ export class BluetoothDevice {
     }
 
     this.path = `${adapterPath}/dev_${this.address.replaceAll(':', '_')}`;
+    this.adapter = (await this.getObject(adapterPath)).getInterface<Adapter>(ADAPTER);
 
     // BlueZ forgets a device 30 seconds after the last connection
     if (!objects[this.path]) {
       this.obstacle = `the device ${this.address} cannot be found`;
-      await this.discover(adapterPath, manager);
+      await this.discover(this.adapter, manager);
     }
 
     this.obstacle = `the device ${this.address} cannot be connected`;
@@ -158,8 +164,7 @@ export class BluetoothDevice {
   /**
    * BlueZ also stops searching on its own as soon as the bus is disconnected.
    */
-  private async discover(adapterPath: string, manager: ObjectManager): Promise<void> {
-    const adapter = (await this.getObject(adapterPath)).getInterface<Adapter>(ADAPTER);
+  private async discover(adapter: Adapter, manager: ObjectManager): Promise<void> {
     const found = new Promise<void>((resolve) => {
       manager.on('InterfacesAdded', (path) => path === this.path && resolve());
     });
@@ -174,10 +179,22 @@ export class BluetoothDevice {
    * BlueZ would keep the connection even if the plugin does not exist anymore.
    */
   private async disconnect(): Promise<void> {
-    await Promise.race([
-      this.device?.Disconnect().catch(() => {}),
-      sleep(DISCONNECT_TIMEOUT, undefined, { ref: false }),
-    ]);
+    await this.release(this.device?.Disconnect());
+  }
+
+  /**
+   * Also disconnects. After that, BlueZ has to search for the device again, in case that something was wrong with what it
+   * knew about it.
+   */
+  private async forget(): Promise<void> {
+    await this.release(this.adapter?.RemoveDevice(this.path));
+  }
+
+  /**
+   * It does not matter if this fails, and nobody waits for it forever.
+   */
+  private async release(call: Promise<void> | undefined): Promise<void> {
+    await Promise.race([call?.catch(() => {}), sleep(DISCONNECT_TIMEOUT, undefined, { ref: false })]);
   }
 
   private getCharacteristic(uuid: string): Promise<ProxyObject> {

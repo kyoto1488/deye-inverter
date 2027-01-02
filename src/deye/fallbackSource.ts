@@ -3,7 +3,13 @@ import type { Logging } from 'homebridge';
 import type { DataSource, Reading } from './dataSource.js';
 
 /**
- * Reads the inverter from the preferred source. As long as that fails, it uses the other one and keeps trying.
+ * In milliseconds. As long as the last reading is not older, a failure of the preferred source does not matter. The fallback
+ * is Deye Cloud, and its data are not newer.
+ */
+const PATIENCE = 2 * 60_000;
+
+/**
+ * Reads the inverter from the preferred source. If that does not work, it uses the other one and keeps trying.
  */
 export class FallbackSource implements DataSource {
   private active: DataSource;
@@ -35,6 +41,11 @@ export class FallbackSource implements DataSource {
     } catch (error) {
       // It also fails when Homebridge stops, and that is not worth an error
       this.lifetime.throwIfAborted();
+
+      if (this.lastReading && Date.now() - this.lastReading.state.measuredAt < PATIENCE) {
+        throw error;
+      }
+
       this.switchOver((error as Error).message);
     }
 

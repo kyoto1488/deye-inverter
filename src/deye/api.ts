@@ -9,6 +9,9 @@ import { isOutdated, type DataSource, type Reading } from './dataSource.js';
 /** In milliseconds. Even if a reading takes longer than its interval, the logger needs some time for itself. */
 const MIN_BREAK = 1_000;
 
+/** In percent. The manual of the inverter shows this one for lithium batteries. */
+const USUAL_SHUTDOWN_LEVEL = 10;
+
 interface Events {
   /** There is a new state, or it is not known anymore. */
   change: [];
@@ -32,6 +35,7 @@ function getOutageStart(state: State, previous: State | undefined): number | und
 export default class DeyeAPI extends EventEmitter<Events> {
   private info?: Info;
   private state?: State;
+  private shutdownLevel?: number;
   private lastObstacle?: string;
   private lastProblems = '';
 
@@ -85,16 +89,12 @@ export default class DeyeAPI extends EventEmitter<Events> {
 
   private showReading({ info, state }: Reading): void {
     const previous = this.state;
-    const { shutdownLevel } = state.battery;
 
     if (!previous) {
       this.logger.info(`Reading the inverter ${info.serialNumber} via ${this.source.name} every ${this.source.interval / 1000} seconds`);
     }
 
-    if (shutdownLevel !== previous?.battery.shutdownLevel) {
-      this.logger.info(`During a power outage, the inverter works until the charge of the battery is ${shutdownLevel} %`);
-    }
-
+    state.battery.shutdownLevel = this.getShutdownLevel(state);
     state.battery.averageCurrent = getAverageCurrent(state, previous);
     state.outageStart = getOutageStart(state, previous);
 
@@ -107,6 +107,21 @@ export default class DeyeAPI extends EventEmitter<Events> {
     }
 
     this.emit('change');
+  }
+
+  /**
+   * Deye Cloud does not know it for every inverter. Then it is the last one which is known, for example from Bluetooth.
+   */
+  private getShutdownLevel({ battery }: State): number {
+    const isKnown = !Number.isNaN(battery.shutdownLevel);
+    const shutdownLevel = isKnown ? battery.shutdownLevel : this.shutdownLevel ?? USUAL_SHUTDOWN_LEVEL;
+
+    if (shutdownLevel !== this.shutdownLevel) {
+      this.shutdownLevel = shutdownLevel;
+      this.logger.info(`During a power outage, the inverter ${isKnown ? 'works' : 'probably works'} until the charge of the battery is ${shutdownLevel} %`);
+    }
+
+    return shutdownLevel;
   }
 
   private showObstacle(obstacle: string): void {

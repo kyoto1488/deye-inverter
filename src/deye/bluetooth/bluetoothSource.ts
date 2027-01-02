@@ -7,11 +7,10 @@ import { DataLogger } from './dataLogger.js';
 import type { Block } from './modbus.js';
 import { decodeInfo, decodeState, MEASUREMENTS, Registers, SETTINGS } from './registers.js';
 
-/** A connection fails now and then, in particular if the logger is busy. The next one usually works. */
-const ATTEMPTS = 2;
+/** In milliseconds, like all the others. Within this time, another attempt follows if one fails. */
+const RETRY_PERIOD = 20_000;
 
-/** In milliseconds, like all the others. */
-const PAUSE = 2_000;
+const PAUSE = 1_000;
 
 /** An attempt normally takes 3 seconds, or twice as long if the logger has to be found first. */
 const ATTEMPT_TIMEOUT = 15_000;
@@ -59,12 +58,17 @@ export class BluetoothSource implements DataSource {
     return reading;
   }
 
+  /**
+   * Connections fail now and then, in particular with a weak signal. BlueZ recommends to try it again then.
+   */
   private async readBlocks(blocks: Block[]): Promise<void> {
-    for (let attempt = 1; ; attempt++) {
+    const end = performance.now() + RETRY_PERIOD;
+
+    while (true) {
       try {
         return await this.connectAndRead(blocks);
       } catch (error) {
-        if (attempt === ATTEMPTS) {
+        if (performance.now() >= end) {
           throw error;
         }
 
